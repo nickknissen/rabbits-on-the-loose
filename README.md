@@ -18,6 +18,8 @@ Then open http://localhost:8000.
 
 - `game/index.html` is the page and the game loop. `levels.js` and `movement.js` are plain scripts whose names it
   uses directly; `world.js` and the rest are modules that draw.
+- `game/sound.js` makes every sound in the browser as it is needed, with a voice for each style. There are no sound
+  files.
 - `game/town/` is the town, in pieces of 48 metres that are fetched as the rabbit comes near. Distances are in
   centimetres from the middle of the town. The script that makes them is not part of this repository.
 - `game/home/` is the home the rabbits live in. It is made up, and `scripts/build_home.py` writes everything in it
