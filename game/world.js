@@ -594,7 +594,7 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
     new T.MeshBasicMaterial({color:0x43260a,transparent:true,opacity:.23}));
   shadow.rotation.x = -Math.PI/2;
   actors.add(shadow);
-  const carrots = Array.from({length:6},()=>prize(actors,false));
+  const carrots = Array.from({length:9},()=>prize(actors,false));
   const finish = prize(actors,true);
   const flag = new T.Group();
   actors.add(flag);

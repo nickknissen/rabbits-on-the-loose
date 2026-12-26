@@ -392,3 +392,114 @@ function advanceChaser(chaser, rabbits, dt) {
   tire();
   if (prey === rabbits[0]) return 'caught';
 }
+
+// The other rabbit in a race for the carrots of a level in levels.js. It always runs to the carrot it has the
+// shortest way to, rests a little after taking one, and never hops. How hard it is to beat changes only its pace,
+// as a part of the rabbit's `run`, and its pause in seconds. `stars` is what beating it gives.
+const race = {run:5.5, reach:1.25, margin:6, rivals:{
+  easy:{label:'Let', pace:.65, pause:1.2, stars:1},
+  normal:{label:'Mellem', pace:.85, pause:.7, stars:2},
+  hard:{label:'Svær', pace:1, pause:.3, stars:3},
+}};
+// The open ground around the spots of a race, noted down once, so the race goes on where the player's town is let go.
+// It is in squares two cells wide, open where every cell they touch is. Null while some of the town is not here yet.
+function surveyRace({start,rival,points}) {
+  const spots = [start,rival,...points], us = spots.map(p => p[0]), vs = spots.map(p => p[1]), step = 2/resolution;
+  const left = Math.min(...us)-race.margin, top = Math.min(...vs)-race.margin;
+  const wide = Math.ceil((Math.max(...us)+race.margin-left)/step), deep = Math.ceil((Math.max(...vs)+race.margin-top)/step);
+  for (let j=0; j<=8; j++) for (let i=0; i<=8; i++)
+    if (!cell([left+wide*step*i/8,top+deep*step*j/8])) return null;
+  const across = 2*wide+1, cells = new Uint8Array(across*(2*deep+1)), open = new Uint8Array(wide*deep);
+  const cellAt = (a,b) => cell([left+(a-1)*step/2,top+(b-1)*step/2]);
+  for (let b=0; b<=2*deep; b++) for (let a=0; a<across; a+=32) {
+    // Along a row the cells of one piece of town follow each other, so its two ends are enough to look up.
+    const count = Math.min(31,across-1-a), first = cellAt(a,b), whole = cellAt(a+count,b)-first === count;
+    for (let k=0; k<=count; k++) cells[b*across+a+k] = walkable[whole ? first+k : cellAt(a+k,b)];
+  }
+  // The outermost squares stay closed, so a search never runs over an edge.
+  for (let j=1; j<deep-1; j++) for (let i=1; i<wide-1; i++) {
+    let free = 1;
+    for (let b=2*j; b<=2*j+2; b++) for (let a=2*i; a<=2*i+2; a++) free &= cells[b*across+a];
+    open[j*wide+i] = free;
+  }
+  return {open,wide,deep,left,top,step};
+}
+const squareOf = ({left,top,step,wide}, [u,v]) => Math.round((v-top)/step)*wide+Math.round((u-left)/step);
+// Whether every square that a straight line touches is open.
+function clearWay({open,left,top,step,wide}, from, to) {
+  const [a,b,c,d] = [(from[0]-left)/step,(from[1]-top)/step,(to[0]-left)/step,(to[1]-top)/step];
+  const [low,high] = [Math.min(a,c),Math.max(a,c)], rise = high-low>1e-9 ? (d-b)/(c-a) : 0;
+  for (let i=Math.round(low); i<=Math.round(high); i++) {
+    // Where the line comes into this column of squares, and where it leaves it.
+    const [y,z] = rise ? [Math.max(low,i-.5),Math.min(high,i+.5)].map(x => b+(x-a)*rise) : [b,d];
+    for (let j=Math.round(Math.min(y,z)-1e-6); j<=Math.round(Math.max(y,z)+1e-6); j++) if (!open[j*wide+i]) return false;
+  }
+  return true;
+}
+// The shortest way over open squares to the nearest of some points, as {goal, path}, or null if there is none.
+// Dijkstra's search, with a straight step costing 5 and a slanting one 7. No slanting step cuts a corner.
+function findWay(ground, from, goals) {
+  const {open,wide,left,top,step} = ground, begin = squareOf(ground,from), ends = new Map(goals.map(p => [squareOf(ground,p),p]));
+  const cost = new Uint32Array(open.length).fill(-1), came = new Uint32Array(open.length), waiting = Array.from({length:8},() => []);
+  // The straight steps, then the slanting ones with the two straight ones beside each.
+  const straight = [1,-1,wide,-wide], slanting = [1,-1].flatMap(a => [wide,-wide].map(b => [a+b,a,b])).flat();
+  function reach(i, next, total) {
+    if (!open[next] || cost[next]<=total) return 0;
+    cost[next] = total;
+    came[next] = i;
+    waiting[total%8].push(next);
+    return 1;
+  }
+  cost[begin] = 0;
+  waiting[0].push(begin);
+  for (let far=0, count=1; count; far++) {
+    const turn = waiting[far%8];
+    for (const i of turn) {
+      count--;
+      if (cost[i] !== far) continue;
+      if (ends.has(i)) return {goal:ends.get(i), path:straighten(i)};
+      for (let k=0; k<4; k++) count += reach(i,i+straight[k],far+5);
+      for (let k=0; k<12; k+=3) if (open[i+slanting[k+1]] && open[i+slanting[k+2]]) count += reach(i,i+slanting[k],far+7);
+    }
+    turn.length = 0;
+  }
+  return null;
+  // Leaves out the turns that a straight line can do without.
+  function straighten(end) {
+    const way = [ends.get(end).slice(0,2)], path = [];
+    for (let i=came[end]; end !== begin && i !== begin; i=came[i]) way.unshift([left+i%wide*step,top+Math.floor(i/wide)*step]);
+    for (let at=from, k=0; k<way.length; k++) {
+      while (k+1<way.length && clearWay(ground,at,way[k+1])) k++;
+      path.push(at = way[k]);
+    }
+    return path;
+  }
+}
+const newRacer = at => ({at:at.slice(0,2), goal:null, path:[], rest:0, seen:0});
+// Moves a racer for `dt` seconds over the ground of surveyRace, at the pace and pause of one of race.rivals.
+// `points` are the carrots left. Gives the one it takes, if any.
+function advanceRacer(racer, points, ground, {pace,pause}, dt) {
+  const far = p => Math.hypot(p[0]-racer.at[0],p[1]-racer.at[1]);
+  const rested = Math.min(racer.rest,dt);
+  racer.rest -= rested;
+  // Those high up take a hop, so it leaves them. It looks again only when a carrot is gone.
+  if (!points.includes(racer.goal) && racer.seen !== points.length) {
+    racer.seen = points.length;
+    const way = findWay(ground,racer.at,points.filter(point => !point[2]));
+    Object.assign(racer,way || {goal:null,path:[]});
+  }
+  if (!racer.goal) return;
+  for (let left=pace*race.run*(dt-rested); left>0 && racer.path.length;) {
+    const [to] = racer.path, length = far(to), part = Math.min(1,left/(length || 1));
+    racer.at = length<=left ? racer.path.shift() : racer.at.map((value,i) => value+(to[i]-value)*part);
+    left -= length;
+  }
+  if (racer.rest || far(racer.goal)>=race.reach) return;
+  const {goal} = racer;
+  Object.assign(racer,{goal:null,path:[],rest:pause});
+  return goal;
+}
+// A race is over as soon as one side has more than half: 'won' or 'lost' for the player, or null.
+const raceEnd = (own, rivals, total) => 2*own>total ? 'won' : 2*rivals>total ? 'lost' : null;
+// The stars of a race are for the hardest rival beaten, and an easier one afterwards takes none away.
+const raceStars = (before, beaten) => Math.max(before || 0,race.rivals[beaten]?.stars || 0);

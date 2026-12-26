@@ -121,6 +121,18 @@ const kindLevels = {
     seekLevel('Rumgemmeleg','Byen: Den anden kanin har gemt sig ved stjernekirken. Find den!',grounds.church),
   ],
 };
+// A `race` for the carrots in the school yard against the other rabbit, by the rules in movement.js. The carrots are the
+// same every time and an odd number, so somebody wins. The one on the climbing frame takes a hop, which the other
+// rabbit never makes. `rival` is where that one begins, in sight as the player looks towards the first carrot.
+const yard = [inTown(-16.5,108,2.2),inTown(-27,117),inTown(-5,112),inTown(-16,130),inTown(5,130),inTown(-33,132),
+  inTown(-22,102),inTown(24,125),inTown(14,115)];
+const raceLevel = (name, task) => ({name, task, open:true, start:inTown(-6,127), rival:inTown(-10,121), points:yard, race:true});
+const raceLevels = {
+  regular:[raceLevel('Gulerodsræset','Byen: Kap med den anden kanin i skolegården. Tag flest gulerødder!')],
+  manga:[raceLevel('Ninjaduellen','Byen: Duel ved ninjaskolen! Vær hurtigere end den anden kanin.')],
+  medieval:[raceLevel('Ridderdysten','Byen: Dyst i klosterskolens gård. Vind flest gulerødder!')],
+  moon:[raceLevel('Rumkapløbet','Byen: Kapløb ved rumskolen. Snup flest gulerødder!')],
+};
 // What there is to find in town, beside the finds of index.html at home. One with a `place` is found by coming
 // within `reach` of it, in the game's units. One with a `point` lies under a mound there and is dug up.
 // A style of styles.js can give any of them another icon, label and message.
@@ -143,7 +155,7 @@ const townFinds = [
 // Stars are saved by a level's number, so new ones go last. The home's own come from its home.js.
 const levelSets = Object.fromEntries(Object.entries(townLevels).map(([style,levels]) =>
   [style,[...rabbitHome.levels[style],...levels,...(rabbitHome.lastLevels[style] || []),...chaseLevels[style],
-    ...kindLevels[style]]]));
+    ...kindLevels[style],...raceLevels[style]]]));
 const exploration = {name:'På opdagelse', points:[], explore:true};
 
 // The shortest way through a level, in straight lines from stop to stop. `cage` is where a level without a

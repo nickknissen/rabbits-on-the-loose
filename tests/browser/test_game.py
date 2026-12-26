@@ -104,7 +104,7 @@ def test_a_faster_time_gives_more_stars_and_an_old_save_gets_its_own(page, url):
     expect(stages.nth(0).locator(".stars")).to_have_text("★☆☆")
     expect(stages.nth(1).locator(".stars")).to_have_text("★★★")
     expect(stages.nth(2).locator(".stars")).to_have_text("★☆☆")
-    expect(page.locator("#progress")).to_contain_text("5 / 33 ★")
+    expect(page.locator("#progress")).to_contain_text("5 / 36 ★")
     three, two = page.evaluate("parTimes(missions[0],home)")
     expect(stages.nth(0)).to_contain_text(f"★★ på højst {two} s")
     assert page.evaluate("duration()") == 5
@@ -119,7 +119,7 @@ def test_a_faster_time_gives_more_stars_and_an_old_save_gets_its_own(page, url):
     expect(page.locator("#awards")).to_have_text("★☆☆")
     page.locator("#all-levels").click()
     expect(stages.nth(0).locator(".stars")).to_have_text("★★★")
-    expect(page.locator("#progress")).to_contain_text("7 / 33 ★")
+    expect(page.locator("#progress")).to_contain_text("7 / 36 ★")
 
 
 # Counts the notes the page starts, since nothing in a test can listen.
@@ -389,6 +389,97 @@ def test_reduced_motion_keeps_the_rabbit_still(game):
     page.evaluate("finishMission()")
     expect(page.locator("#result")).to_have_class("screen")
     expect(page.locator("#world")).to_be_hidden()
+
+
+def win_the_race(page):
+    page.wait_for_function("rival.ground")
+    for count in range(1, 6):
+        page.evaluate("[u,v,up=0] = targets.at(-1).point; position = [u,v]; elevation = up")
+        page.wait_for_function(f"collected === {count}")
+
+
+def test_a_race_is_won_and_the_stars_stay(game):
+    page = game
+    page.locator(".choice").first.click()
+    last = page.locator("#missions button").last
+    last.click()
+    # Nothing begins before a rival is chosen, and the easy one is suggested.
+    setup, rivals = page.locator("#race-setup"), page.locator("#rivals button")
+    expect(setup).to_be_visible()
+    expect(page.locator("#game")).to_be_hidden()
+    expect(page.locator("#race-title")).to_have_text("Kap med Stormy")
+    expect(rivals).to_have_count(3)
+    expect(rivals.nth(0)).to_be_focused()
+    page.locator("#race-back").click()
+    expect(setup).to_be_hidden()
+    last.click()
+    rivals.nth(2).click()
+    expect(setup).to_be_hidden()
+    expect(page.locator("#goal")).to_have_text("Først til 5!")
+    expect(page.locator("#versus")).to_have_text("Snefnug0–0Stormy")
+    page.wait_for_function("world.stage.actors.children.some(part => part.name === 'guest')")
+    page.wait_for_function("rival.ground")
+    # The counts leave the buttons and the other pills alone, on a small phone too.
+    for width, height in ((360, 740), (740, 360), (1280, 720)):
+        page.set_viewport_size({"width": width, "height": height})
+        box = page.locator("#versus").bounding_box()
+        assert box["x"] >= 0 and box["x"] + box["width"] <= width
+        for other in ("#back", "#fullscreen", "#mute", "#goal", "#tally"):
+            near = page.locator(other).bounding_box()
+            if near:
+                assert (near["x"] + near["width"] <= box["x"] or box["x"] + box["width"] <= near["x"]
+                        or near["y"] + near["height"] <= box["y"] or box["y"] + box["height"] <= near["y"]), (width, other)
+    # The other rabbit waits until the player sets off.
+    assert page.evaluate("started || rival.at.some((v,i) => v !== mission.rival[i])") is False
+
+    win_the_race(page)
+    expect(page.locator("#congrats")).to_have_text("Snefnug vandt 5–0!")
+    expect(page.locator("#awards")).to_have_text("★★★")
+    expect(page.locator("#next")).to_be_hidden()
+
+    # An easier rival afterwards gives its own star, and takes none away.
+    page.locator("#race-again").click()
+    expect(rivals.nth(2)).to_be_focused()
+    expect(rivals.nth(2)).to_have_attribute("aria-current", "true")
+    rivals.nth(0).click()
+    win_the_race(page)
+    expect(page.locator("#awards")).to_have_text("★☆☆")
+    page.locator("#all-levels").click()
+    expect(last.locator(".stars")).to_have_text("★★★")
+    assert page.evaluate("Object.keys(localStorage).some(key => key.startsWith('rabbit-ghost'))") is False
+
+    page.reload()
+    load(page)
+    page.locator(".choice").last.click()
+    expect(last.locator(".stars")).to_have_text("★★★")
+    last.click()
+    expect(page.locator("#race-title")).to_have_text("Kap med Snefnug")
+    expect(rivals.nth(0)).to_have_attribute("aria-current", "true")
+    # Another level has no rival, no counts and no button for the choice.
+    page.evaluate("document.querySelector('#race-back').click(); startMission(0)")
+    expect(page.locator("#versus")).to_be_hidden()
+    page.wait_for_function("elapsed === 0 && peerMarkers.size === 0")
+
+
+def test_a_race_is_lost_to_the_other_rabbit(game):
+    page = game
+    page.locator(".choice").first.click()
+    page.locator("#missions button").last.click()
+    page.locator("#rivals button").nth(1).click()
+    page.wait_for_function("rival.ground")
+    page.evaluate("race.rivals.normal.pace = 6; race.rivals.normal.pause = .1; powerLeft = 60; started = true")
+    page.wait_for_function("rival.taken > 0")
+    assert page.evaluate("collected === 0 && targets.length === remainingPoints.length && targets.length < 9")
+    expect(page.locator("#congrats")).to_have_text("Stormy vandt 5–0", timeout=60000)
+    expect(page.locator("#awards")).to_have_text("")
+    expect(page.locator("#record")).to_contain_text("Prøv igen")
+    assert page.evaluate("[records[level],localStorage.getItem(storageKey('regular'))]") == [None, None]
+
+    # Trying again meets the same rival.
+    expect(page.locator("#retry")).to_be_focused()
+    page.locator("#retry").click()
+    expect(page.locator("#versus")).to_have_text("Snefnug0–0Stormy")
+    assert page.evaluate("opponent") == "normal"
 
 
 def test_a_carrot_is_heard_until_the_sound_is_turned_off(page, url):

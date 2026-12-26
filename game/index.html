@@ -502,6 +502,45 @@
   #finds span { display: grid; place-items: center; width: 34px; aspect-ratio: 1; background: white; border-radius: 50%; }
   #finds .missing { color: #a9a593; background: #e6dfc8; font-size: 18px; }
   #finds hr { flex-basis: 100%; margin: 0; border: 0; }
+  /* A race: the choice of rival before it, and both rabbits' carrots under the header while it is on. */
+  #rivals { display: grid; gap: 10px; margin-bottom: 4px; }
+  #rivals button {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 9px;
+    align-items: center;
+    padding: 12px 16px;
+    text-align: left;
+    background: white;
+    border: 2px solid #d5dacd;
+    border-radius: 18px;
+    box-shadow: 0 3px #d5dacd;
+  }
+  #rivals button:is(:focus-visible, [aria-current=true]) { border-color: #167c79; }
+  #rivals button[aria-current=true] { background: #e2efe2; }
+  #rivals button:active { scale: .97; }
+  #rivals small { display: block; font: 700 14px/1.3 Nunito, sans-serif; }
+  #versus {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 50%;
+    display: flex;
+    gap: 7px;
+    align-items: center;
+    padding: 5px 12px;
+    color: #263f36;
+    white-space: nowrap;
+    translate: -50%;
+  }
+  #versus b { min-width: 1.6em; padding: 1px 6px; border-radius: 12px; background: #167c79; color: white; }
+  #versus .stormy { background: #8151ad; }
+  #versus b.pickup { animation: pop .3s ease-out; }
+  /* Beside the two round buttons, where there is no room in the middle. */
+  @media (max-width: 600px) { #versus { left: auto; right: 0; translate: none; padding-inline: 9px; gap: 5px; } }
+  @media (orientation: landscape) and (max-height: 540px) {
+    #rivals { gap: 7px; }
+    #rivals button { padding: 6px 14px; }
+  }
   #stick, #jump, #move-zone { display: none; }
   @media (any-pointer: coarse), (max-width: 600px) {
     body { background-attachment: scroll; }
@@ -714,6 +753,14 @@
     <div class="actions"><button class="pill primary" id="dressed">← Baner</button></div>
   </section>
 </main>
+<main class="screen" id="race-setup" hidden>
+  <section class="sheet">
+    <h2 id="race-title"></h2>
+    <p id="race-rules"></p>
+    <div id="rivals"></div>
+    <div class="actions"><button class="pill" id="race-back">← Alle baner</button></div>
+  </section>
+</main>
 <main class="screen" id="result" hidden>
   <section class="sheet" aria-live="polite">
     <h2 id="congrats"></h2>
@@ -724,6 +771,7 @@
     <div class="actions">
       <button class="pill primary" id="next">Næste bane →</button>
       <button class="pill" id="retry">Prøv igen</button>
+      <button class="pill" id="race-again" hidden>Let, mellem eller svær</button>
       <button class="pill" id="all-levels">Alle baner</button>
     </div>
   </section>
@@ -748,6 +796,7 @@
     <span id="goal" aria-live="polite"></span>
     <span class="pill" id="tally" style="color:#263f36"><span id="stats"></span> · <img src="carrot.svg" width="22" alt="Gulerødder" style="vertical-align:middle"> <span id="count"></span></span>
     <span class="pill" id="crowd" role="img" style="color:#263f36" hidden></span>
+    <span class="pill" id="versus" hidden><span></span><b></b>–<b></b><span></span></span>
   </header>
   <div id="flight" role="group" aria-label="Flyvetilstand" hidden>
     <button data-step="-1" aria-label="Flyv ned" aria-keyshortcuts="C">↓ <kbd>C</kbd></button>
@@ -845,6 +894,7 @@
         // A save only says that a level is finished. Its stars are worked out from the best times.
         if (!Number.isInteger(row?.stars) || row.stars<1) return;
         rows[i] = {stars:1};
+        if (stage.race && Number.isInteger(row.won)) rows[i].won = Math.max(1,Math.min(3,row.won));
         for (const name of ['Snefnug','Stormy']) {
           if (Number.isFinite(row[name]) && row[name]>0) rows[i][name] = row[name];
         }
@@ -862,11 +912,15 @@
   const stars = n => '★'.repeat(n) + '☆'.repeat(3-n);
   // One star for a finished level, and up to three for the better of the two rabbits' best times.
   // A round joined late leaves no time, so it stays at one.
+  // A race has its own rule: `won` is the stars of the hardest rival beaten.
   const rating = (stage, record) => !record?.stars ? 0
+    : stage.race ? record.won || 1
     : Math.max(1,...['Snefnug','Stormy'].filter(name => record[name]).map(name => starsFor(stage,home,record[name])));
   const starCount = () => missions.reduce((sum,stage,i) => sum+rating(stage,records[i]),0);
   // What the next star of a level takes, for a rabbit with one or two.
-  const nextStar = (stage, earned) => '★'.repeat(earned+1) + ' på højst ' + parTimes(stage,home)[2-earned] + ' s';
+  const nextStar = (stage, earned) => '★'.repeat(earned+1) + (stage.race
+    ? ' for at vinde på ' + Object.values(race.rivals).find(({stars}) => stars === earned+1).label.toLowerCase()
+    : ' på højst ' + parTimes(stage,home)[2-earned] + ' s');
   const finished = rows => Object.keys(rows).length;
   // The style with the most finished levels decides, so a new world does not start with weaker abilities.
   function duration() {
@@ -1177,7 +1231,7 @@
   function jumpPress(event) {
     if (game.hidden || canvas.hidden || !world) return;
     const time = event.timeStamp;
-    if (flightAllowed && time-previousJump>=0 && time-previousJump<=440) {
+    if (flightAllowed && !mission.race && time-previousJump>=0 && time-previousJump<=440) {
       sound.whoosh(!flying);
       if (flying) land();
       else {
@@ -1336,7 +1390,9 @@
   }
 
   function score() {
-    document.querySelector('#count').textContent = collected + ' / ' + mission.points.length;
+    document.querySelector('#count').textContent = mission.race ? remainingPoints.length + ' tilbage'
+      : collected + ' / ' + mission.points.length;
+    if (mission.race) showRace();
   }
 
   function clearTargets() {
@@ -1359,6 +1415,7 @@
     const points = mission.trail ? remainingPoints.slice(0,1) : remainingPoints;
     targets = points.map(point => target(point,mission.points.indexOf(point)));
     if (mission.explore) return showFinds();
+    if (mission.race) return void (goal.textContent = 'Først til ' + Math.ceil(mission.points.length/2) + '!');
     goal.textContent = mission.trail ? 'Følg spor ' + (collected+1) + ' af ' + mission.points.length
       : mission.capacity ? 'Fyld kurven · ' + (collected%mission.capacity) + ' / 3'
       : mission.buried ? 'Grav ' + mission.points.length + ' gulerødder op'
@@ -1380,7 +1437,7 @@
   function loadGhost() {
     trace = [];
     ghost = null;
-    if (mission.explore || mission.hides) return;
+    if (mission.explore || mission.hides || mission.race) return;
     try {
       const saved = JSON.parse(localStorage.getItem(ghostKey()));
       if (Number.isFinite(saved?.time) && Array.isArray(saved.trace) && saved.trace.every(spot => spot?.length === 3)) ghost = saved;
@@ -1399,6 +1456,112 @@
     const at = Math.min(ghost.trace.length-1,elapsed*5), a = ghost.trace[Math.floor(at)], b = ghost.trace[Math.ceil(at)];
     const [u,v,up] = a.map((value,i) => value+(b[i]-value)*(at%1));
     return [{id:'ghost', name:seconds(ghost.time), point:[u,v], elevation:up, dark:rabbit === 'Stormy'}];
+  }
+
+  // The other rabbit in a race, moved by movement.js, with the number of carrots it has `taken`.
+  // `opponent` is which of race.rivals it is, remembered from the last race.
+  const versus = document.querySelector('#versus');
+  const raceSetup = document.querySelector('#race-setup');
+  const raceKey = 'rabbit-race-v1-' + rabbitHost.account;
+  let rival = null, opponent = 'easy';
+  try {
+    const last = localStorage.getItem(raceKey);
+    if (Object.hasOwn(race.rivals,last)) opponent = last;
+  } catch (error) { /* Play without storage. */ }
+  function chooseRival(index) {
+    levels.hidden = result.hidden = true;
+    raceSetup.hidden = false;
+    raceSetup.dataset.style = styleId;
+    window.scrollTo(0,0);
+    const name = otherRabbit(), {points} = missions[index];
+    const manners = {easy:'lunter og hviler sig tit', normal:'løber godt til', hard:'er lige så hurtig som dig'};
+    document.querySelector('#race-title').textContent = 'Kap med ' + name;
+    document.querySelector('#race-rules').textContent = 'Tag ' + Math.ceil(points.length/2) + ' af de ' + points.length
+      + ' gulerødder før ' + name + '. Dem højt oppe kan kun du hoppe op til!';
+    document.querySelector('#rivals').replaceChildren(...Object.entries(race.rivals).map(([key,{label,stars:worth}]) => {
+      const button = document.createElement('button');
+      button.innerHTML = '<span>' + label + '<small>' + name + ' ' + manners[key] + '</small></span><span class="stars">'
+        + stars(worth) + '</span>';
+      button.setAttribute('aria-current',key === opponent);
+      button.onclick = () => {
+        opponent = key;
+        try { localStorage.setItem(raceKey,key); } catch (error) { /* Remembered until the page closes. */ }
+        raceSetup.hidden = true;
+        startMission(index);
+      };
+      return button;
+    }));
+    document.querySelector('#rivals [aria-current=true]').focus({preventScroll:true});
+  }
+  document.querySelector('#race-back').onclick = () => {
+    raceSetup.hidden = true;
+    showLevels();
+  };
+  function meetRival() {
+    rival = mission.race ? Object.assign(newRacer(mission.rival),{taken:0,ground:null}) : null;
+    versus.hidden = !rival;
+    if (!rival) return;
+    const [own,ownCount,theirCount,theirs] = versus.children;
+    own.textContent = rabbit;
+    theirs.textContent = otherRabbit();
+    ownCount.className = rabbit === 'Stormy' ? 'stormy' : '';
+    theirCount.className = rabbit === 'Stormy' ? '' : 'stormy';
+  }
+  // Nobody sets off before all of the race's ground is here.
+  const beforeRace = () => !!rival && !rival.ground && !(rival.ground = surveyRace(mission));
+  function showRace() {
+    [collected,rival.taken].forEach((count,i) => {
+      const box = versus.querySelectorAll('b')[i];
+      box.classList.toggle('pickup',count>0 && box.textContent !== String(count));
+      box.textContent = count;
+    });
+  }
+  const rivalNow = () => rival ? [{id:'rival', name:otherRabbit(), point:rival.at, elevation:0, dark:rabbit !== 'Stormy'}] : [];
+  function moveRival(dt) {
+    if (!rival?.ground || !dt || game.hidden) return;
+    const point = advanceRacer(rival,remainingPoints,rival.ground,race.rivals[opponent],dt);
+    if (!point) return;
+    const item = targets.find(target => target.point === point);
+    item.marker.remove();
+    targets.splice(targets.indexOf(item),1);
+    remainingPoints.splice(remainingPoints.indexOf(point),1);
+    rival.taken++;
+    sound.rival();
+    score();
+    checkRace();
+  }
+  // After every carrot, whoever took it.
+  function checkRace() {
+    const end = raceEnd(collected,rival.taken,mission.points.length);
+    if (end) finishRace(end === 'won');
+    else if (remainingPoints.every(point => point[2])) goal.textContent = 'Hop efter den sidste!';
+  }
+  function finishRace(won) {
+    leaveGame();
+    const before = duration(), name = otherRabbit(), record = records[level] || {}, tips = [];
+    if (won) {
+      sound.finish();
+      Object.assign(record,{stars:1,won:raceStars(record.won,opponent)});
+      records[level] = record;
+      if (record.won<3) tips.push(nextStar(mission,record.won) + '.');
+      if (duration()>before) tips.push('Begge kaniners evner varer nu ' + duration() + ' sekunder!');
+      if (starCount()===3*missions.length) tips.push('Du har samlet alle ' + 3*missions.length + ' stjerner!');
+      try { localStorage.setItem(storageKey(styleId),JSON.stringify(records)); }
+      catch (error) { tips.push('Fremskridt gemmes kun, mens siden er åben.'); }
+    } else {
+      sound.drop();
+      tips.push('Godt løbet! Prøv igen, så går det nok bedre.');
+    }
+    result.hidden = false;
+    document.querySelector('#congrats').textContent = won ? rabbit + ' vandt ' + collected + '–' + rival.taken + '!'
+      : name + ' vandt ' + rival.taken + '–' + collected;
+    document.querySelector('#awards').textContent = won ? stars(race.rivals[opponent].stars) : '';
+    document.querySelector('#summary').textContent = mission.name + ' · ' + race.rivals[opponent].label + ' · ' + seconds(elapsed);
+    document.querySelector('#record').textContent = tips.join(' ');
+    const next = document.querySelector('#next'), again = document.querySelector('#race-again');
+    next.hidden = !won || level+1===missions.length;
+    again.hidden = false;
+    (!won ? document.querySelector('#retry') : next.hidden ? again : next).focus();
   }
 
   function goHome() {
@@ -1451,6 +1614,7 @@
     counter.classList.remove('pickup');
     void counter.offsetWidth;
     counter.classList.add('pickup');
+    if (mission.race) return checkRace();
     const returning = targets[0]?.returning;
     if (!remainingPoints.length && mission.delivery) {
       clearTargets();
@@ -1479,7 +1643,7 @@
         sound.treasure();
         markDigs();
       }
-      if (other.style !== styleId || other.level !== level || mission.explore) continue;
+      if (other.style !== styleId || other.level !== level || mission.explore || mission.race) continue;
       for (const index of other.taken) {
         const point = mission.points[index];
         if (!point || !remainingPoints.includes(point)) continue;
@@ -1521,7 +1685,7 @@
     const steering = stickX !== 0 || stickY !== 0;
     const manual = held.size > 0;
     // The rabbit and the clock wait for the ground under a level that begins in town.
-    const waiting = !flying && !cell(position);
+    const waiting = !flying && !cell(position) || beforeRace();
     if (waiting !== arriving) {
       arriving = waiting;
       if (waiting) announce('Byen er på vej …');
@@ -1571,6 +1735,7 @@
       collect();
       checkDiscoveries();
     }
+    moveRival(started && !waiting ? dt : 0);
     if (game.hidden) return;
     dig.hidden = !digSite();
     updateWayfinder();
@@ -1578,7 +1743,7 @@
     shareProgress(others);
     party?.share({point:position, elevation, dark:rabbit === 'Stormy', style:styleId, level, found:[...found],
       taken:mission.points.flatMap((point,i) => remainingPoints.includes(point) ? [] : [i])});
-    const best = ghostNow();
+    const best = [...ghostNow(),...rivalNow()];
     showPeers([...others,...best]);
     // They wait with the clock, until the rabbit sets off.
     moveChasers(others,started && !waiting ? dt : 0);
@@ -1651,7 +1816,7 @@
         + (best ? '<small>Bedste ' + seconds(best) + '</small>' : '')
         + (earned && earned<3 ? '<small>' + nextStar(stage,earned) + '</small>' : '')
         + '</span><span class="stars">' + stars(earned) + '</span>';
-      button.onclick = () => startMission(i);
+      button.onclick = () => stage.race ? chooseRival(i) : startMission(i);
       list.append(button);
     });
     const recommended = missions.findIndex((stage,i) => !records[i]?.stars);
@@ -1689,6 +1854,8 @@
     markDigs();
     postChasers();
     loadGhost();
+    meetRival();
+    document.querySelector('#race-again').hidden = true;
     if (mission.hides) {
       hide = mission.hides[Math.floor(Math.random()*mission.hides.length)];
       warmth = Math.hypot(hide[0]-position[0],hide[1]-position[1]);
@@ -1828,7 +1995,8 @@
     choices[0].focus({preventScroll:true});
   };
   document.querySelector('#explore').onclick = () => startMission(null,exploration);
-  document.querySelector('#next').onclick = () => startMission(level+1);
+  document.querySelector('#next').onclick = () => missions[level+1].race ? chooseRival(level+1) : startMission(level+1);
+  document.querySelector('#race-again').onclick = () => chooseRival(level);
   document.querySelector('#retry').onclick = () => startMission(level);
   document.querySelector('#all-levels').onclick = showLevels;
 
