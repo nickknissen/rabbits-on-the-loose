@@ -1,0 +1,1559 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Kaniner på fri fod</title>
+<link rel="icon" href="carrot.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+  body {
+    min-height: 100vh;
+    background: #afe182 url('garden.webp') center / cover fixed;
+    color: #263f36;
+    font: 600 18px Fredoka, "Trebuchet MS", sans-serif;
+    text-align: center;
+  }
+  [hidden] { display: none !important; }
+  button, #menu a {
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    border: 0;
+    text-decoration: none;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .pill, .choice strong {
+    background: #fff9e7;
+    border: 3px solid white;
+    box-shadow: 0 4px #a57942, 0 7px 12px #50351b33;
+    border-radius: 40px;
+    padding: 9px 18px;
+  }
+  #menu a {
+    position: absolute;
+    top: max(16px, env(safe-area-inset-top));
+    left: max(16px, env(safe-area-inset-left));
+    padding: 8px 14px;
+    border: 3px solid #dce9f4;
+    border-radius: 999px;
+    background: white;
+    color: #2b3a55;
+    font: 800 16px Nunito, sans-serif;
+  }
+  #menu {
+    min-height: 100dvh;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    padding: 72px 10px 38px;
+    gap: clamp(14px, 3vh, 36px);
+  }
+  h1 {
+    font: 700 clamp(38px, min(9vw, 11vh), 110px)/1.1 Fredoka, "Trebuchet MS", sans-serif;
+    letter-spacing: -.035em;
+    color: #226248;
+    paint-order: stroke fill;
+    -webkit-text-stroke: .115em #fffbea;
+    filter: drop-shadow(0 .055em #764525) drop-shadow(0 .06em .06em #57381844);
+  }
+  h1 span { color: #e5671c; }
+  #styles { display: flex; padding: 4px; gap: 2px; font-size: clamp(14px, 3.8vw, 18px); }
+  #styles button { background: transparent; padding: 0 .65em; min-height: 44px; border-radius: 32px; }
+  #styles button[aria-pressed=true] { background: #16544c; color: white; }
+  #world, #board, .choices { filter: var(--rabbit-filter, none); }
+  #menu[data-style="medieval"] {
+    background: #eabe79 url('garden-medieval.webp') center / cover;
+  }
+  .screen[data-style="medieval"] {
+    background: #eabe79 url('garden-medieval.webp') center / cover fixed;
+  }
+  #menu[data-style="medieval"] .choices { filter: none; }
+  #menu[data-style="medieval"] .bunny {
+    background-image: url('lops-medieval.webp');
+  }
+  #menu[data-style="medieval"] .choice strong {
+    border-color: #ffe3a2;
+    background: #10665c;
+    box-shadow: 0 5px #644224;
+  }
+  #menu[data-style="medieval"] .choice:last-child strong { background: #912439; }
+  #menu[data-style="manga"] {
+    background: #7cc6fb url('garden-manga.webp') center / cover;
+  }
+  :is(#menu, #game)[data-style="manga"] .bunny {
+    background-image: url('lops-manga.webp');
+  }
+  #menu[data-style="manga"] .choice .bunny { filter: drop-shadow(0 0 1px white) drop-shadow(0 6px 0 #1d1a2e33); }
+  /* Panels, buttons and bubbles as in a comic: ink borders and hard shadows. */
+  #menu[data-style="manga"] h1 {
+    color: #e2402c;
+    -webkit-text-stroke-color: white;
+    filter: drop-shadow(2px 0 #1d1a2e) drop-shadow(-2px 0 #1d1a2e) drop-shadow(0 2px #1d1a2e) drop-shadow(4px 4px #1d1a2e);
+    rotate: -2deg;
+  }
+  #menu[data-style="manga"] h1 span { color: #2458c8; }
+  [data-style="manga"] :is(.pill, #power.pill, .choice strong, .choice:last-child strong) {
+    border: 3px solid #1d1a2e;
+    box-shadow: 4px 4px #1d1a2e;
+  }
+  .screen[data-style="manga"] {
+    background: url('garden-manga.webp') center / cover fixed;
+  }
+  [data-style="manga"] .sheet { border: 4px solid #1d1a2e; box-shadow: 8px 8px #1d1a2e; }
+  [data-style="manga"] #styles button[aria-pressed=true] { background: #e2402c; }
+  #menu[data-style="manga"] .choice strong { background: #2458c8; rotate: -2deg; }
+  #menu[data-style="manga"] .choice:last-child strong { background: #d42a3c; rotate: 2deg; }
+  #game[data-style="manga"] #discovery {
+    border: 4px solid #1d1a2e;
+    border-radius: 50% / 46%;
+    padding: 18px 34px;
+    background: white;
+    color: #1d1a2e;
+    box-shadow: none;
+    animation: burst .22s ease-out;
+  }
+  #game[data-style="manga"] #discovery::after {
+    content: "";
+    position: absolute;
+    left: 46%;
+    top: calc(100% - 4px);
+    width: 26px;
+    height: 24px;
+    background: #1d1a2e;
+    clip-path: polygon(0 0, 100% 0, 18% 100%);
+  }
+  #game[data-style="manga"] #discovery::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    left: calc(46% + 4px);
+    top: calc(100% - 6px);
+    width: 17px;
+    height: 17px;
+    background: white;
+    clip-path: polygon(0 0, 100% 0, 18% 100%);
+  }
+  @keyframes burst { from { scale: .5; } 70% { scale: 1.08; } }
+  /* Speed lines while the rabbit uses its power. */
+  #game.playing[data-style="manga"] #controls { z-index: 1; }
+  #game.playing[data-style="manga"].powered::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-conic-gradient(#fff 0 .5deg, #fff0 .7deg 3.1deg, #fffb 3.3deg 3.9deg, #fff0 4.1deg 7.3deg);
+    mask: radial-gradient(closest-side, transparent 74%, #000 128%);
+    -webkit-mask: radial-gradient(closest-side, transparent 74%, #000 128%);
+  }
+  #menu[data-style="moon"] {
+    background: #3a2f86 url('garden-moon.webp') center / cover;
+  }
+  .screen[data-style="moon"] {
+    background: #3a2f86 url('garden-moon.webp') center / cover fixed;
+  }
+  :is(#menu, #game)[data-style="moon"] .bunny {
+    background-image: url('lops-moon.webp');
+  }
+  #menu[data-style="moon"] h1 {
+    color: #ffffff;
+    -webkit-text-stroke-color: #2b2470;
+    filter: drop-shadow(0 0 .12em #5ef0ff) drop-shadow(0 .05em 0 #17124a);
+  }
+  #menu[data-style="moon"] h1 span { color: #ffd873; }
+  [data-style="moon"] :is(.pill, #power.pill) { border: 2px solid #5ef0ff; box-shadow: 0 0 14px #5ef0ff66; }
+  [data-style="moon"] #styles button[aria-pressed=true] { background: #4a3bb0; }
+  [data-style="moon"] .sheet { border: 3px solid #5ef0ff; box-shadow: 0 0 34px #5ef0ff66; }
+  #menu[data-style="moon"] .choice strong { background: #2458c8; box-shadow: 0 6px #17308a, 0 0 18px #5ef0ff88; }
+  #menu[data-style="moon"] .choice:last-child strong { background: #d9481f; box-shadow: 0 6px #8d2a10, 0 0 18px #ff8a2b88; }
+  #game[data-style="moon"] #discovery { background: #1d1857; color: white; border: 3px solid #5ef0ff; box-shadow: 0 0 24px #5ef0ff88; }
+  #prompt { font-size: clamp(18px, 3vh, 28px); }
+  .choices { display: flex; gap: 5vw; margin-top: 3vh; }
+  .choice {
+    align-content: start;
+    background: transparent;
+    display: grid;
+    justify-items: center;
+    width: min(42vw, 41vh, 380px);
+    transition: transform .18s;
+  }
+  .choice:focus-visible { transform: translateY(-8px) scale(1.05); }
+  /* A touch screen keeps :hover on whatever was tapped last. */
+  @media (hover: hover) and (pointer: fine) {
+    .choice:hover { transform: translateY(-8px) scale(1.05); }
+    #missions button:enabled:hover { border-color: #167c79; }
+  }
+  .choice:active { transform: scale(.97); }
+  .bunny {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    background: url('lops.webp') left center / 200% 100% no-repeat;
+    filter: drop-shadow(0 6px 3px #44290a55);
+  }
+  .stormy { background-position: right center; }
+  .choice strong {
+    font-size: clamp(20px, min(5vw, 4vh), 36px);
+    padding: .3em 1em;
+    color: white;
+    background: #167c79;
+    box-shadow: 0 6px #16544c, 0 10px 12px #45341955;
+  }
+  .choice:last-child strong { background: #8151ad; box-shadow: 0 6px #523474, 0 10px 12px #45341955; }
+  #game {
+    min-height: 100dvh;
+    background: #103c2bd9;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+  }
+  header {
+    display: flex;
+    width: min(98vw, 1200px);
+    align-items: center;
+    justify-content: space-between;
+    color: #fff9e7;
+    font-size: clamp(15px, 2.4vw, 22px);
+  }
+  header button { color: #263f36; }
+  header { position: relative; z-index: 1; }
+  #fullscreen {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    display: grid;
+    place-items: center;
+    padding: 9px;
+    aspect-ratio: 1;
+  }
+  #fullscreen svg { width: 22px; height: 22px; }
+  #board {
+    /* The shape and the first map come from home.js. */
+    width: min(99vw, (100dvh - 116px) * var(--shape));
+    aspect-ratio: var(--shape);
+    position: relative;
+    border-radius: 18px;
+    background: center / 100% 100%;
+    overflow: hidden;
+    touch-action: manipulation;
+    box-shadow: 0 0 0 3px #fff3cb;
+    user-select: none;
+  }
+  #player, .target {
+    position: absolute;
+    transform: translate(-50%, -75%);
+    width: max(3.5%, 19px);
+  }
+  #player { pointer-events: none; }
+  #player::before {
+    content: "";
+    position: absolute;
+    inset: 78% 4% 1%;
+    border-radius: 50%;
+    background: #35200255;
+  }
+  #player .bunny { filter: drop-shadow(0 0 2px white); }
+  .moving .bunny { animation: hop .32s ease-in-out infinite; }
+  @keyframes hop { 50% { transform: translateY(-22%); } }
+  .target {
+    display: grid;
+    place-items: center;
+    width: max(6%, 36px);
+    aspect-ratio: 1;
+    background: radial-gradient(#fff9bb, #ffffdf99 42%, transparent 70%);
+    font-size: clamp(24px, min(4vw, 5vh), 52px);
+    filter: drop-shadow(0 2px 1px #70441299);
+  }
+  .target img {
+    animation: bob 1.6s ease-in-out infinite alternate;
+  }
+  .target.raised::after {
+    content: "↑";
+    position: absolute;
+    top: -14%;
+    right: 4%;
+    color: #193f36;
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1;
+    text-shadow: 0 0 3px white, 0 0 3px white;
+  }
+  @keyframes bob { to { translate: 0 -7%; } }
+  #game p { color: #fff9e7; font-size: 16px; }
+  @media (max-width: 600px), (max-height: 500px) {
+    .pill { font-size: 14px; padding: 7px 10px; }
+    #game p { font-size: 14px; }
+    .choices { margin-top: 0; }
+    #menu { padding-bottom: 20px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .target img, .moving .bunny { animation: none; }
+  }
+
+  #game { position: relative; }
+  #world { outline: none; position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  #game.playing header { position: absolute; top: 12px; z-index: 1; pointer-events: none; }
+  #game.playing header button { pointer-events: auto; }
+  #game.playing #goal { padding: 8px 14px; background: #193f36d9; border-radius: 22px; }
+  #controls { display: flex; align-items: center; gap: 12px; }
+  #controls button { flex-shrink: 0; }
+  #game.playing #controls { position: absolute; bottom: 16px; max-width: 97vw; }
+  #game.playing p { background: #193f36d9; border-radius: 24px; padding: 8px 15px; }
+  #game.playing #board { display: none; }
+  @media(max-width:600px) {
+    #game.playing p { font-size: 13px; }
+    #game.playing #goal { font-size: 14px; }
+  }
+
+  .choice small {
+    margin-top: 12px;
+    padding: 6px 12px;
+    color: #fff;
+    background: #193f36ed;
+    border-radius: 20px;
+    font: 800 clamp(12px, 2vw, 16px) Nunito, sans-serif;
+  }
+  .choice .bunny { max-width: 35vh; }
+  .screen {
+    display: grid;
+    min-height: 100dvh;
+    place-items: center;
+    padding: max(18px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+      max(18px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    background: #173c3059;
+  }
+  .sheet {
+    width: min(525px,100%);
+    padding: clamp(14px, 3vw, 28px);
+    border-radius: 32px;
+    background: #fffae9;
+    border: 4px solid white;
+    box-shadow: 0 7px #b58c59, 0 16px 42px #19311c55;
+  }
+  .sheet h2 { font-size: clamp(26px,5vw,36px); }
+  .sheet p { margin: 8px 0 14px; font-size: 16px; }
+  #missions { display: grid; gap: 10px; margin-bottom: 18px; }
+  #missions button {
+    display: grid;
+    grid-template-columns: 38px 1fr auto;
+    gap: 9px;
+    align-items: center;
+    padding: 12px;
+    text-align: left;
+    background: white;
+    border: 2px solid #d5dacd;
+    border-radius: 18px;
+    box-shadow: 0 3px #d5dacd;
+  }
+  #missions button:focus-visible { border-color: #167c79; }
+  #missions button:enabled:active, .sheet .pill:active { scale: .97; }
+  #missions button:disabled { background: #eeede2; color: #66695e; cursor: default; }
+  #missions b {
+    background: #197874;
+    color: white;
+    text-align: center;
+    padding: 6px;
+    border-radius: 50%;
+  }
+  #missions :disabled b { background: #878b7d; }
+  #missions small { display: block; font: 700 14px/1.3 Nunito,sans-serif; margin-top: 3px; }
+  .stars { color: #ffb117; text-shadow: 0 2px #a9620c; letter-spacing: 1px; white-space: nowrap; }
+  #progress { padding: 9px; background: #e2efe2; border-radius: 14px; color: #225946; }
+  #awards { font-size: 52px; }
+  .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin: 14px 0 6px; }
+  .primary, #power { background: #167c79; color: white; box-shadow: 0 4px #164e48; }
+  #power.fast { background: #7844a1; box-shadow: 0 4px #532e6f; }
+  #power:disabled { background: #40545c; cursor: default; }
+  #power.active { background: #ffcf52; color: #493416; }
+  #game.playing #controls { flex-wrap: wrap; justify-content: center; pointer-events: none; }
+  #game.playing #controls button { pointer-events: auto; }
+  #game.playing #help { order: -1; flex-basis: 100%; font-size: 14px; line-height: 1.5; }
+  #game:not(.playing) #help { display: none; }
+  #game:not(.playing) #board { width: min(98vw, (100dvh - 163px) * 1.36364); }
+  #game:not(.playing) #player { z-index: 1; }
+  #discovery {
+    position: absolute; z-index: 3; left: 50%; top: 25%; transform: translateX(-50%);
+    max-width: min(85%, 360px); padding: 10px 18px; border-radius: 20px;
+    background: #fff9e7; color: #193f36; font-size: 18px; font-weight: 700;
+    text-align: center; box-shadow: 0 4px 0 #193f36; pointer-events: none;
+  }
+  #wayfinder { position: absolute; top: max(115px, 22%); width: 48px; pointer-events: none; }
+  #board .nearest { border-radius: 50%; outline: 4px solid #ffcf52; box-shadow: 0 0 0 7px #193f36; }
+  #board.powered #player .bunny { filter: drop-shadow(0 0 7px #ffec6e); }
+  #game .pickup { animation: pop .3s ease-out; }
+  @keyframes pop { 45% { scale: 1.16; } }
+  @media(max-width:600px), (max-height:500px) {
+    #controls { gap: 8px; }
+    #game.playing #help { display: none; }
+    #game.playing header { gap: 3px; }
+    #game.playing #goal { padding: 5px 8px; font-size: 13px; }
+    header .pill { white-space: nowrap; padding: 7px; }
+    #missions button { padding: 9px; gap: 6px; grid-template-columns: 33px 1fr auto; font-size: 16px; }
+    #missions small { font-size: 13px; }
+  }
+  @media(max-height:500px) {
+    #game:not(.playing) header { margin-bottom: 21px; }
+  }
+  #dig { background: #e9c98f; }
+  #game.exploring #tally { visibility: hidden; }
+  .mound {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    width: max(1.1%, 9px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #7b5a3c;
+    border: 2px solid #fff3cb;
+  }
+  .peer {
+    position: absolute;
+    transform: translate(-50%, -75%);
+    width: max(3.5%, 19px);
+    pointer-events: none;
+  }
+  .peer small {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    translate: -50%;
+    padding: 0 5px;
+    border-radius: 8px;
+    background: #fff9e7d9;
+    font: 700 11px Nunito, sans-serif;
+    white-space: nowrap;
+  }
+  #collection { margin-top: 14px; padding: 9px; background: #f3ead2; border-radius: 14px; }
+  #finds { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 6px; font-size: 22px; }
+  #finds span { display: grid; place-items: center; width: 34px; aspect-ratio: 1; background: white; border-radius: 50%; }
+  #finds .missing { color: #a9a593; background: #e6dfc8; font-size: 18px; }
+  #stick, #jump, #move-zone { display: none; }
+  @media (any-pointer: coarse), (max-width: 600px) {
+    body { background-attachment: scroll; }
+    #menu, .screen { background-size: cover; }
+    #game {
+      --edge: max(10px, env(safe-area-inset-left), env(safe-area-inset-right));
+      --bottom: max(14px, env(safe-area-inset-bottom));
+      --top: max(8px, env(safe-area-inset-top));
+      position: fixed;
+      inset: 0;
+      height: 100dvh;
+      min-height: 0;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    body:has(#game:not([hidden])) { overflow: hidden; overscroll-behavior: none; }
+    #game button, .sheet button { min-height: 44px; }
+    #game button { padding: 7px 11px; font-size: 15px; -webkit-tap-highlight-color: transparent; }
+    #game button:active { scale: .96; }
+    #game header { width: calc(100% - 2*var(--edge)); font-size: 15px; gap: 6px; }
+    #game.playing header { top: var(--top); }
+    #game.playing #goal { font-size: 14px; padding: 6px 10px; }
+    #game #controls {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      grid-template-areas: "stick perspective jump" "stick map power";
+      align-items: center;
+      gap: 10px 6px;
+      width: calc(100% - 2*var(--edge));
+      pointer-events: none;
+    }
+    #game.playing #controls { bottom: var(--bottom); }
+    #controls button, #stick { pointer-events: auto; }
+    #game.playing #help { display: none; }
+    #perspective { grid-area: perspective; }
+    #perspective kbd { display: none; }
+    #map-toggle { grid-area: map; }
+    #jump { grid-area: jump; background: #ffce58; }
+    #power { grid-area: power; }
+    #game.playing #jump { display: block; }
+    #jump, #power { justify-self: end; width: clamp(94px,29vw,128px); }
+    #game #power, #game #jump, #game #dig { min-height: 50px; padding: 6px; }
+    #game:not(.playing) #controls { position: relative; }
+    #game #dig { position: absolute; right: 0; bottom: calc(100% + 10px); width: clamp(94px,29vw,128px); }
+    #dig kbd { display: none; }
+    #stick {
+      grid-area: stick;
+      justify-self: start;
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: clamp(96px,29vw,134px);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: #173c407a;
+      border: 3px solid #fffbeacd;
+      box-shadow: inset 0 0 0 6px #ffffff20, 0 3px 8px #132f3540;
+      touch-action: none;
+    }
+    #stick svg { position: absolute; width: 96%; height: 96%; }
+    #knob {
+      width: 45%;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: #fff9e7;
+      border: 4px solid white;
+      box-shadow: 0 4px 0 #b59765, 0 6px 10px #173c4066;
+    }
+    #stick > * { pointer-events: none; }
+    #game.playing #move-zone { display: block; position: absolute; inset: 0 50% 0 0; touch-action: none; }
+    #game.playing #stick { pointer-events: none; }
+    #game:not(.playing) { padding: var(--top) 0 var(--bottom); }
+    #game:not(.playing) #controls { grid-template-areas: "stick map power"; }
+    #game:not(.playing) #board { width: min(98vw, (100dvh - 255px)*1.36364); }
+    #game:not(.playing) #map-toggle { width: 86px; }
+    #game .target:not(.pill) { min-width: 44px; padding: 0; }
+    #game .target.pill { padding: 6px 10px; }
+  }
+  @media (max-width: 370px) {
+    #game button { font-size: 13px; padding-inline: 8px; }
+    #game.playing #goal { font-size: 12px; }
+    #game #controls { column-gap: 3px; }
+  }
+  @media (orientation: landscape) and (max-height: 540px) {
+    #menu { padding: 12px; gap: 8px; }
+    #menu a { font-size: 13px; padding: 7px; top: 8px; left: 8px; }
+    #menu h1 { font-size: min(8.5vh,6vw); }
+    #menu #prompt { font-size: 16px; padding: 4px 12px; }
+    .choices { margin: 0; gap: 4vw; }
+    .choice { width: min(36vw,65vh); }
+    .choice strong { font-size: 18px; }
+    .choice small { font-size: 12px; margin-top: 9px; }
+    .choice .bunny { max-width: min(35vh, calc(100vh - 236px)); }
+    #styles { font-size: 14px; padding: 2px; }
+    #styles button { min-height: 38px; }
+    .screen { padding: 8px; }
+    .sheet { width: min(96vw, 780px); padding: 12px; }
+    .sheet h2 { font-size: 22px; }
+    .sheet p { margin: 4px 0 6px; font-size: 14px; }
+    #missions { grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    #missions button { padding: 5px; font-size: 14px; }
+    #missions small { font-size: 12px; }
+    .sheet > small { font-size: 12px; }
+    .actions { margin: 6px 0 0; }
+    #collection { margin-top: 6px; padding: 5px; font-size: 14px; }
+    #finds { margin-top: 3px; font-size: 16px; }
+    #finds span { width: 25px; }
+    #finds .missing { font-size: 14px; }
+  }
+  @media (any-pointer: coarse) and (orientation: landscape) and (max-height: 540px),
+         (max-width: 600px) and (orientation: landscape) {
+    #game #stick { width: clamp(90px,29dvh,118px); }
+    #game #jump, #game #power, #game #dig { width: 108px; min-height: 44px; }
+    #game.playing #controls { grid-template-columns: 1fr auto auto 1fr; grid-template-areas: "stick . . jump" "stick perspective map power"; }
+    #game:not(.playing) { gap: 6px; justify-content: flex-start; }
+    #game:not(.playing) header { margin: 0; }
+    #game:not(.playing) #controls {
+      position: absolute;
+      bottom: var(--bottom);
+      grid-template-areas: "stick . map" "stick . power";
+      justify-items: end;
+    }
+    #game:not(.playing) #board { width: min(calc(100vw - 240px - 2*var(--edge)), (100dvh - 112px)*1.36364); }
+  }
+  /* A tablet: the touch layout above, with controls sized for a screen held in two hands. */
+  @media (any-pointer: coarse) and (min-width: 700px) and (min-height: 700px) {
+    #menu a { font-size: 18px; }
+    #game header { font-size: 19px; }
+    #game button { padding: 10px 18px; font-size: 19px; }
+    #game.playing #goal { padding: 8px 14px; font-size: 18px; }
+    #fullscreen svg { width: 26px; height: 26px; }
+    #game #controls { gap: 14px 10px; }
+    #game #stick { width: 172px; }
+    #game #jump, #game #power, #game #dig { width: 172px; min-height: 62px; }
+    #game #dig { bottom: calc(100% + 14px); }
+    #game:not(.playing) #board { width: min(98vw, (100dvh - 300px)*1.36364); }
+    #game:not(.playing) #map-toggle { width: auto; }
+    .peer small { font-size: 13px; }
+  }
+  #flight {
+    position: absolute; z-index: 2; top: calc(var(--top,12px) + 56px);
+    left: 50%; transform: translateX(-50%); align-items: center; gap: 8px;
+    background: #153c34ed; border: 1px solid #fff6; box-shadow: 0 3px 10px #142b2540;
+    border-radius: 28px; padding: 4px; color: #fff9e7; font-size: 14px;
+  }
+  #flight:not([hidden]) { display: flex; }
+  #flight div { display: grid; min-width: 85px; line-height: 1.2; }
+  #flight small { font-size: 11px; color: #ffdb8d; }
+  #game #flight button { padding: 0; min-width: 48px; height: 44px; background: #ffe19a; color: #153c34; border-radius: 22px; touch-action: none; font-size: 21px; }
+  #flight button:active { background: #ffbf40; }
+  #flight kbd { font-size: 13px; }
+  #game.flying #jump { background: #b2eafa; }
+  @media (any-pointer: coarse), (max-width: 600px) { #flight kbd { display: none; } }
+</style>
+</head>
+<body>
+<main id="menu">
+  <a id="exit" hidden></a>
+  <h1>Kaniner <span>på fri fod</span></h1>
+  <p class="pill" id="prompt" aria-live="polite">Vælg din kanin</p>
+  <div id="styles" class="pill" role="group" aria-label="Spillestil" hidden></div>
+  <div class="choices">
+    <button class="choice" aria-label="Snefnug"><span class="bunny"></span><strong>Snefnug</strong><small>Vejviser · følg pilen</small></button>
+    <button class="choice" aria-label="Stormy"><span class="bunny stormy"></span><strong>Stormy</strong><small>Spurt · hop 50 % hurtigere</small></button>
+  </div>
+</main>
+<main class="screen" id="levels" hidden>
+  <section class="sheet">
+    <h2 id="level-title"></h2>
+    <p id="ability-info"></p>
+    <p id="progress"></p>
+    <div id="missions"></div>
+    <small>Kom i mål med alle gulerødderne for at få en stjerne.</small>
+    <div class="actions">
+      <button class="pill" id="change">← Skift kanin</button>
+      <button class="pill primary" id="explore">Gå på opdagelse</button>
+    </div>
+    <div id="collection">
+      <strong id="finds-count"></strong> · <span id="dig-hint">Grav i sandkassen, og led efter jordbunker.</span>
+      <div id="finds"></div>
+    </div>
+    <small>Byen bygger på data fra Klimadatastyrelsen, GeoDanmark og BBR, bearbejdet til spillet (<a href="https://creativecommons.org/licenses/by/4.0/deed.da" target="_blank" rel="noopener">CC BY 4.0</a>).</small>
+  </section>
+</main>
+<main class="screen" id="result" hidden>
+  <section class="sheet" aria-live="polite">
+    <h2 id="congrats"></h2>
+    <div class="stars" id="awards"></div>
+    <p id="summary"></p>
+    <p id="record"></p>
+    <div class="actions">
+      <button class="pill primary" id="next">Næste bane →</button>
+      <button class="pill" id="retry">Prøv igen</button>
+      <button class="pill" id="all-levels">Alle baner</button>
+    </div>
+  </section>
+</main>
+<main id="game" hidden>
+  <canvas id="world" tabindex="-1" hidden></canvas>
+  <div id="move-zone"></div>
+  <header>
+    <button class="pill" id="back">← Baner</button>
+    <button class="pill" id="fullscreen" aria-label="Fuld skærm" aria-pressed="false" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>
+      </svg>
+    </button>
+    <span id="goal" aria-live="polite"></span>
+    <span class="pill" id="tally" style="color:#263f36"><span id="stats"></span> · <img src="carrot.svg" width="22" alt="Gulerødder" style="vertical-align:middle"> <span id="count"></span></span>
+    <span class="pill" id="crowd" role="img" style="color:#263f36" hidden></span>
+  </header>
+  <div id="flight" role="group" aria-label="Flyvetilstand" hidden>
+    <button data-step="-1" aria-label="Flyv ned" aria-keyshortcuts="C">↓ <kbd>C</kbd></button>
+    <div><small>Flyvetilstand</small><span id="flight-height"></span></div>
+    <button data-step="1" aria-label="Flyv op" aria-keyshortcuts="R">↑ <kbd>R</kbd></button>
+  </div>
+  <div id="discovery" role="status" aria-live="polite" hidden></div>
+  <svg id="wayfinder" hidden viewBox="0 0 48 48" role="img" aria-label="Retning til nærmeste mål">
+    <circle cx="24" cy="24" r="22" fill="#193f36" stroke="#fff9e7" stroke-width="2"/>
+    <path d="M24 7 37 36 24 30 11 36Z" fill="#ffcf52" stroke="#fff9e7" stroke-linejoin="round"/>
+  </svg>
+  <div id="board">
+    <div id="player"><span class="bunny"></span></div>
+  </div>
+  <div id="controls">
+    <div id="stick" role="group" aria-label="Træk for at styre kaninen">
+      <svg viewBox="0 0 100 100" aria-hidden="true" fill="#fff9e7">
+        <path d="M50 8l-8 10h16z M50 92l-8-10h16z M8 50l10-8v16z M92 50l-10-8v16z"/>
+      </svg>
+      <span id="knob"></span>
+    </div>
+    <button id="jump" class="pill">Hop ↑</button>
+    <button id="dig" class="pill" aria-keyshortcuts="G" hidden>Grav <kbd>(G)</kbd></button>
+    <button id="map-toggle" class="pill" hidden>Kort</button>
+    <button id="perspective" class="pill" aria-keyshortcuts="V" hidden><span>1. person</span> <kbd>(V)</kbd></button>
+    <button id="power" class="pill" aria-keyshortcuts="F"></button>
+    <p id="help">Brug piletasterne for at hoppe.</p>
+  </div>
+</main>
+<script src="host.js"></script>
+<script src="home/home.js"></script>
+<script src="levels.js"></script>
+<script src="movement.js"></script>
+<script>
+  const menu = document.querySelector('#menu');
+  const game = document.querySelector('#game');
+  if (rabbitHost.exit) Object.assign(document.querySelector('#exit'),
+    {href:rabbitHost.exit.href,textContent:rabbitHost.exit.label,hidden:false});
+  const board = document.querySelector('#board');
+  board.style.setProperty('--shape',width/depth);
+  const player = document.querySelector('#player');
+  const goal = document.querySelector('#goal');
+  const choices = document.querySelectorAll('.choice');
+  const levels = document.querySelector('#levels');
+  const result = document.querySelector('#result');
+  const power = document.querySelector('#power');
+  const stats = document.querySelector('#stats');
+  let styleId = 'regular', missions = levelSets[styleId];
+  const {sandbox} = rabbitHome;
+  // What there is to find. Those buried at a point in home.js are dug up there, the rest are places to reach.
+  const finds = [
+    {key:'coin', icon:'🪙', label:'en guldmønt', sand:true},
+    {key:'car', icon:'🚗', label:'en legetøjsbil', sand:true},
+    {key:'bone', icon:'🦴', label:'en dinosaurknogle', sand:true},
+    {key:'apple', icon:'🍎', label:'et gemt æble'},
+    {key:'shell', icon:'🐚', label:'en muslingeskal'},
+    {key:'acorn', icon:'🌰', label:'et lager af agern'},
+    {key:'key', icon:'🗝️', label:'en gammel nøgle'},
+    {key:'gem', icon:'💎', label:'en ædelsten'},
+    {key:'ball', icon:'⚽', label:'en bortkommen bold'},
+    {key:'worm', icon:'🪱', label:'en kæmpe regnorm'},
+    {key:'trampoline', icon:'☁️', label:'superhoppet fra trampolinen', message:'Superhop! Helt op til skyerne! ☁️'},
+    {key:'roof', icon:'⭐', label:'husets tag'},
+    {key:'caravan', icon:'🚐', label:'campingvognens tag', message:'Campingkanin på taget! 🚐'},
+    {key:'hedge', icon:'🌿', label:'toppen af en hæk', message:'Hækkanin på eventyr! 🌿'},
+    {key:'slide', icon:'🎢', label:'rutsjebanen', message:'Rutsjebanekaninen er på vej op! 🎢'},
+    {key:'boules', icon:'🏆', label:'pétanquepokalen'},
+  ];
+  for (const find of finds) if (rabbitHome.buried[find.key]) find.point = rabbitHome.buried[find.key];
+  const originalFinds = finds.map(find => ({...find}));
+  const buried = finds.filter(find => find.point);
+  const findsKey = 'rabbit-finds-v1-' + rabbitHost.account;
+  const found = new Set();
+  try {
+    for (const key of JSON.parse(localStorage.getItem(findsKey)) || []) {
+      if (finds.some(find => find.key === key)) found.add(key);
+    }
+  } catch (error) { /* Play without storage. */ }
+  // The regular style keeps the key from before the other styles had levels of their own.
+  const storageKey = id => 'rabbit-hunt-v1-' + rabbitHost.account + (id === 'regular' ? '' : '-' + id);
+  // Stars and best times, by style.
+  const progress = {};
+  for (const [id,stages] of Object.entries(levelSets)) {
+    const rows = progress[id] = {};
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey(id)));
+      stages.forEach((stage,i) => {
+        const row = saved?.[i];
+        // Saves from when a mission gave up to three stars count as one.
+        if (!Number.isInteger(row?.stars) || row.stars<1) return;
+        rows[i] = {stars:1};
+        for (const name of ['Snefnug','Stormy']) {
+          if (Number.isFinite(row[name]) && row[name]>0) rows[i][name] = row[name];
+        }
+      });
+    } catch (error) { /* Play without storage. */ }
+  }
+  let records = progress[styleId];
+  let level, mission, elapsed, started, arriving, collected, remainingPoints, powerLeft, recharge;
+  const stars = n => n ? '★' : '☆';
+  const starCount = (rows=records) => Object.keys(rows).length;
+  // The style with the most stars decides, so a new world does not start with weaker abilities.
+  function duration() {
+    return 4+Math.floor(Math.max(...Object.values(progress).map(starCount))/2);
+  }
+  const seconds = t => t.toFixed(1).replace('.', ',') + ' s';
+  const powerName = () => rabbit === 'Stormy' ? 'Spurt' : 'Vejviser';
+
+  let styleHint = '';
+  const movementKeys = new Set(['KeyW','KeyS','KeyA','KeyD','KeyQ','KeyE',
+    'ArrowUp','ArrowDown','ArrowLeft','ArrowRight']);
+  const held = new Set();
+  let rabbit, targets = [], lastTime, frame;
+
+  const canvas = document.querySelector('#world');
+  const toggle = document.querySelector('#map-toggle');
+  const wayfinder = document.querySelector('#wayfinder');
+  const perspective = document.querySelector('#perspective');
+  perspective.onclick = () => {
+    const firstPerson = world.togglePerspective();
+    perspective.querySelector('span').textContent = firstPerson ? '3. person' : '1. person';
+    canvas.focus({preventScroll:true});
+  };
+  let world;
+
+  // The whole page goes full screen, so it stays that way between the game and the level list.
+  const fullscreen = document.querySelector('#fullscreen');
+  fullscreen.hidden = !document.fullscreenEnabled;
+  fullscreen.onclick = () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen().catch(() => {});
+    if (!canvas.hidden) canvas.focus({preventScroll:true});
+  };
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    fullscreen.setAttribute('aria-label', on ? 'Forlad fuld skærm' : 'Fuld skærm');
+    fullscreen.setAttribute('aria-pressed', on);
+  });
+
+  const touchLayout = window.matchMedia('(any-pointer: coarse), (max-width: 600px)');
+  const stick = document.querySelector('#stick');
+  const knob = document.querySelector('#knob');
+  const zone = document.querySelector('#move-zone');
+  let stickId = null, stickX = 0, stickY = 0, stickCenter;
+  function releaseStick() {
+    stickId = null;
+    stickX = stickY = 0;
+    knob.style.transform = stick.style.transform = '';
+  }
+  function steer(event) {
+    if (event.pointerId !== stickId) return;
+    const x = event.clientX - stickCenter[0];
+    const y = event.clientY - stickCenter[1];
+    const radius = stick.offsetWidth*.27;
+    const distance = Math.hypot(x,y);
+    const scale = distance < radius*.15 ? 0 : 1/Math.max(radius,distance);
+    stickX = x*scale;
+    stickY = y*scale;
+    knob.style.transform = 'translate(' + stickX*radius + 'px,' + stickY*radius + 'px)';
+  }
+  // On the map the stick stays in its corner. In 3D it starts under the thumb, anywhere on the left half.
+  for (const pad of [stick,zone]) {
+    pad.onpointerdown = event => {
+      if (stickId !== null) return;
+      const rect = stick.getBoundingClientRect();
+      stickCenter = [rect.left+rect.width/2,rect.top+rect.height/2];
+      if (pad === zone) {
+        stick.style.transform = 'translate(' + (event.clientX-stickCenter[0]) + 'px,' + (event.clientY-stickCenter[1]) + 'px)';
+        stickCenter = [event.clientX,event.clientY];
+      }
+      stickId = event.pointerId;
+      pad.setPointerCapture(stickId);
+      steer(event);
+    };
+    pad.onpointermove = steer;
+    pad.onpointerup = pad.onpointercancel = pad.onlostpointercapture = event => {
+      if (event.pointerId === stickId) releaseStick();
+    };
+  }
+  function resetInput() {
+    releaseStick();
+    verticalPointers.clear();
+    previousJump = -Infinity;
+    held.clear();
+    world?.resetTouches();
+  }
+  const discovery = document.querySelector('#discovery');
+  const discoveries = new Set();
+  let discoveryTimer;
+  function announce(message, color) {
+    discovery.textContent = message;
+    discovery.hidden = false;
+    clearTimeout(discoveryTimer);
+    discoveryTimer = setTimeout(() => { discovery.hidden = true; },4000);
+    if (color) world?.celebrate(color);
+  }
+  function showFinds() {
+    goal.textContent = 'Fund ' + found.size + ' / ' + finds.length;
+  }
+  function keep(key) {
+    if (found.has(key)) return;
+    found.add(key);
+    try { localStorage.setItem(findsKey,JSON.stringify([...found])); }
+    catch (error) { /* Kept until the page closes. */ }
+    if (mission.explore) showFinds();
+  }
+  function discover(key, message, color) {
+    if (game.hidden || discoveries.has(key)) return;
+    discoveries.add(key);
+    keep(key);
+    announce(message,color);
+  }
+
+  // The other players, on a site whose host.js lets them meet.
+  let party, joinedLate = false;
+  const peerMarkers = new Map();
+  function showPeers(others) {
+    for (const [id,marker] of peerMarkers) {
+      if (others.some(other => other.id === id)) continue;
+      marker.remove();
+      peerMarkers.delete(id);
+    }
+    for (const {id,name,point,dark} of others) {
+      let marker = peerMarkers.get(id);
+      if (!marker) {
+        marker = document.createElement('div');
+        marker.className = 'peer';
+        marker.append(document.createElement('span'),document.createElement('small'));
+        marker.firstElementChild.className = 'bunny';
+        marker.lastElementChild.textContent = name;
+        board.append(marker);
+        peerMarkers.set(id,marker);
+      }
+      marker.firstElementChild.classList.toggle('stormy',dark);
+      place(marker,point);
+    }
+  }
+
+  const dig = document.querySelector('#dig');
+  const scoops = new Map();
+  let digReady = 0;
+  function markDigs() {
+    world?.markDigs(buried.map(find => ({point:find.point, floor:floors[cell(find.point)],
+      open:found.has(find.key), mound:!find.sand})));
+    for (const marker of board.querySelectorAll('.mound')) marker.remove();
+    for (const find of buried) {
+      if (find.sand || found.has(find.key)) continue;
+      const marker = document.createElement('div');
+      marker.className = 'mound';
+      marker.point = find.point;
+      place(marker,find.point);
+      board.append(marker);
+    }
+  }
+  // Where the rabbit stands on something to dig in: the sandbox, or a mound nobody has opened.
+  function digSite() {
+    if (flying || velocity || elevation!==floorAt(position)) return null;
+    const near = (point,reach) => Math.hypot(point[0]-position[0],point[1]-position[1])<reach;
+    const hidden = find => !found.has(find.key);
+    const sand = playFloors[cell(position)];
+    if (near(sandbox,.95) && sand>.1 && sand<.26)
+      return {sand:true, find:buried.find(find => find.sand && hidden(find) && near(find.point,.42))};
+    const find = buried.find(find => !find.sand && hidden(find) && near(find.point,.7));
+    return find ? {find} : null;
+  }
+  function scoop() {
+    const site = digSite(), now = performance.now();
+    if (game.hidden || !site || now<digReady) return;
+    digReady = now+500;
+    started = true;
+    world?.scatter(position,terrainAt(...position)+elevation,site.sand);
+    if (!canvas.hidden) canvas.focus({preventScroll:true});
+    const {find} = site;
+    if (!find) {
+      return announce(buried.some(other => other.sand && !found.has(other.key))
+        ? 'Kun sand her. Prøv et andet sted!' : medievalStreets ? 'Alle skatte er gravet op!' : 'Sandkassen er tømt for skatte.');
+    }
+    scoops.set(find.key,(scoops.get(find.key) || 0)+1);
+    if (scoops.get(find.key) < (find.sand ? 2 : 3)) return announce('Der er noget hernede! Grav videre …');
+    keep(find.key);
+    announce('Du fandt ' + find.label + '! ' + find.icon,0xffdc54);
+    markDigs();
+  }
+  dig.onclick = scoop;
+  function checkDiscoveries() {
+    if (velocity || !elevation) return;
+    const i = cell(position);
+    if (caravanFloors[i] && Math.abs(elevation-caravanFloors[i])<.05)
+      discover('caravan',finds.find(f => f.key === 'caravan').message,0xffc954);
+    else if (hedgeTops[i] && Math.abs(elevation-floors[i])<.05)
+      discover('hedge',finds.find(f => f.key === 'hedge').message,0x8be56a);
+    else if (roofBelow(position))
+      discover('roof','Kaninen er på toppen af huset! ⭐',0xffdc54);
+    else if (playFloors[i]>.7 && Math.abs(elevation-playFloors[i])<.05)
+      discover('slide',finds.find(f => f.key === 'slide').message,0xff7ecb);
+  }
+  const jump = document.querySelector('#jump');
+  onTakeOff = () => {
+    started = true;
+    if (leaping) discover('trampoline',finds.find(f => f.key === 'trampoline').message,0x93d9ff);
+  };
+
+  // Flying, only where host.js allows it: a double jump takes off or lands, R and C or the buttons climb and sink.
+  const flightAllowed = !!rabbitHost.flight;
+  const flightBar = document.querySelector('#flight');
+  const heightReadout = document.querySelector('#flight-height');
+  const verticalPointers = new Map();
+  let flying = false, previousJump = -Infinity, targetHeight = 0;
+  function flightUI(active) {
+    flying = active;
+    previousJump = -Infinity;
+    verticalPointers.clear();
+    held.delete('KeyR');
+    held.delete('KeyC');
+    flightBar.hidden = !active;
+    jump.textContent = active ? 'Land ×2' : 'Hop ↑';
+    game.classList.toggle('flying',active);
+  }
+  function land() {
+    flightUI(false);
+    velocity = 0;
+    leaping = false;
+    // Over something solid with no roof to stand on: come down on the nearest ground the rabbit can walk.
+    if (!Number.isFinite(floorAt(position))) {
+      const [px,pz] = position;
+      let nearest = null, best = Infinity;
+      for (let r=1; r<=180 && r<=best; r++) {
+        for (let i=-r; i<=r; i++) {
+          for (const [a,b] of [[i,r],[i,-r],[r,i],[-r,i]]) {
+            const point = [px+a/resolution,pz+b/resolution], distance = Math.hypot(a,b);
+            if (distance<best && walkable[cell(point)]) {
+              nearest = point;
+              best = distance;
+            }
+          }
+        }
+      }
+      position = nearest || home.slice();
+    }
+    elevation = Math.max(elevation,floorAt(position));
+  }
+  function jumpPress(event) {
+    if (game.hidden || canvas.hidden || !world) return;
+    const time = event.timeStamp;
+    if (flightAllowed && time-previousJump>=0 && time-previousJump<=440) {
+      if (flying) land();
+      else {
+        flightUI(true);
+        velocity = 0;
+        leaping = false;
+        started = true;
+        targetHeight = Math.max(9,elevation);
+        dig.hidden = true;
+      }
+    } else {
+      previousJump = time;
+      if (!flying) takeOff();
+    }
+    canvas.focus({preventScroll:true});
+  }
+  for (const button of flightBar.querySelectorAll('button')) {
+    button.onpointerdown = event => {
+      event.preventDefault();
+      button.setPointerCapture(event.pointerId);
+      verticalPointers.set(event.pointerId,Number(button.dataset.step));
+      targetHeight = elevation;
+    };
+    button.onlostpointercapture = button.onpointercancel = button.onpointerup = event => verticalPointers.delete(event.pointerId);
+    button.onclick = event => {
+      if (!event.detail && event.pointerType!=='touch')
+        targetHeight = Math.max(.5,Math.min(48,targetHeight+Number(button.dataset.step)));
+    };
+  }
+  function fly(dx, dz, dt) {
+    const lift = Number(held.has('KeyR'))-Number(held.has('KeyC'))+[...verticalPointers.values()].reduce((a,b) => a+b,0);
+    if (lift) targetHeight = Math.max(.5,Math.min(48,elevation+Math.sign(lift)*dt*10));
+    elevation += Math.sign(targetHeight-elevation)*Math.min(Math.abs(targetHeight-elevation),dt*12);
+    const step = dt*(8+Math.min(16,elevation*.8))/Math.max(1,Math.hypot(dx,dz));
+    const {limits} = town;
+    position = [Math.max(limits.west,Math.min(limits.east,position[0]+step*dx)),
+      Math.max(limits.north,Math.min(limits.south,position[1]+step*dz))];
+    heightReadout.textContent = (elevation/1.36).toFixed(1).replace('.',',') + ' m';
+  }
+  if (flightAllowed) {
+    // On press, not click, so two quick taps count as a double jump.
+    jump.onpointerdown = event => {
+      if (event.button!==0) return;
+      event.preventDefault();
+      jumpPress(event);
+    };
+    jump.onclick = event => { if (event.detail===0 && !event.pointerType) jumpPress(event); };
+  } else jump.onclick = takeOff;
+  // Browsers send click only for the primary finger, which may be steering.
+  for (const action of flightAllowed ? [power,dig] : [jump,power,dig]) {
+    action.onpointerdown = event => {
+      if (event.pointerType==='touch' && !event.isPrimary) {
+        event.preventDefault();
+        action.click();
+      }
+    };
+  }
+  window.addEventListener('blur',resetInput);
+  window.addEventListener('resize',resetInput);
+  document.addEventListener('visibilitychange',resetInput);
+
+
+  function view3D(enabled) {
+    if (!enabled && flying) land();
+    resetInput();
+    canvas.hidden = !enabled;
+    game.classList.toggle('playing', enabled);
+    toggle.hidden = !world;
+    perspective.hidden = !enabled;
+    if (enabled) canvas.focus({preventScroll:true});
+    toggle.textContent = enabled ? 'Kort' : touchLayout.matches ? '3D' : 'Tilbage til 3D';
+    document.querySelector('#help').innerHTML = enabled
+      ? 'W/S frem og tilbage · A/D drej · Q/E sidelæns · Mellemrum hop' + (flightAllowed ? ' · 2× flyv' : '') + ' · G grav · M kort'
+        + '<br>Træk med venstre for at kigge · Træk med højre for at dreje kaninen · Rul for at zoome'
+      : 'Brug piletasterne for at hoppe.';
+  }
+
+  toggle.onclick = () => view3D(canvas.hidden);
+  function updateWayfinder() {
+    // With no carrots out, the arrow leads to something still buried.
+    const goals = targets.length ? targets : buried.filter(find => !found.has(find.key));
+    const active = rabbit === 'Snefnug' && powerLeft > 0 && goals.length > 0;
+    const distance = ({point}) => Math.hypot(point[0]-position[0], point[1]-position[1]);
+    const nearest = active && goals.reduce((a,b) => distance(a) < distance(b) ? a : b);
+    for (const item of targets) item.marker.classList.toggle('nearest',canvas.hidden && item === nearest);
+    wayfinder.toggleAttribute('hidden', !active || canvas.hidden);
+    if (active && !canvas.hidden) {
+      const [x,z] = nearest.point;
+      const bearing = Math.atan2(x-position[0],position[1]-z);
+      wayfinder.style.transform = 'rotate(' + (bearing + world.cameraYaw) + 'rad)';
+    }
+  }
+
+  // The part of the world on the map: the neighbourhood, or as much of the town around the rabbit.
+  let mapWest = west, mapNorth = north, mapStyle, townMap = false;
+  function place(element, [x,y]) {
+    const left = (x-mapWest)/width, top = (y-mapNorth)/depth;
+    element.style.left = left*100 + '%';
+    element.style.top = top*100 + '%';
+    element.style.visibility = left<0 || left>1 || top<0 || top>1 ? 'hidden' : '';
+  }
+  function drawMap() {
+    board.dataset.map = townMap ? 'town' : 'home';
+    if (!townMap) {
+      board.style.backgroundImage = 'url('+rabbitHome.folder+(mapStyle?.map || 'map.webp')+')';
+      board.style.backgroundSize = board.style.backgroundPosition = '';
+      return;
+    }
+    const all = town.map;
+    board.style.backgroundImage = 'url(town/map-'+styleId+'.webp)';
+    board.style.backgroundSize = all.width/width*100 + '% ' + all.depth/depth*100 + '%';
+    board.style.backgroundPosition = (mapWest-all.west)/(all.width-width)*100 + '% '
+      + (mapNorth-all.north)/(all.depth-depth)*100 + '%';
+  }
+  // Moves the map when the rabbit nears its edge, not at every step.
+  function followMap() {
+    const [x,y] = position, wasTown = townMap, before = [mapWest,mapNorth];
+    townMap = !!town && !atHome(position);
+    if (!townMap) [mapWest,mapNorth] = [west,north];
+    else if (!wasTown || x<mapWest+50 || x>mapWest+width-50 || y<mapNorth+35 || y>mapNorth+depth-35) {
+      const all = town.map;
+      mapWest = Math.max(all.west,Math.min(all.west+all.width-width,x-width/2));
+      mapNorth = Math.max(all.north,Math.min(all.north+all.depth-depth,y-depth/2));
+    }
+    if (townMap === wasTown && mapWest === before[0] && mapNorth === before[1]) return;
+    drawMap();
+    for (const item of targets) place(item.marker,item.point);
+    for (const marker of board.querySelectorAll('.mound')) place(marker,marker.point);
+  }
+
+  function target(point, index, returning = false, picnic = false) {
+    const marker = document.createElement('div');
+    marker.className = 'target';
+    marker.setAttribute('role', 'img');
+    marker.setAttribute('aria-label', picnic ? 'Aflever ved ' + mission.delivery.place
+      : !returning ? 'Gulerod ' + (index + 1) : mission.goal ? 'Hop til ' + mission.goal.place : 'Hop hjem');
+    if (returning) {
+      marker.classList.add('pill');
+      marker.style.background = "#fff9e7";
+      marker.style.width = "auto";
+      marker.style.aspectRatio = "auto";
+      marker.style.fontSize = '16px';
+      marker.textContent = picnic ? 'Aflever' : mission.goal ? 'Mål' : 'Hjem';
+    } else {
+      marker.innerHTML = '<img width="80%" src="carrot.svg" alt="">';
+    }
+    if (point[2]) {
+      marker.classList.add('raised');
+      marker.setAttribute('aria-label', 'Gulerod ' + (index + 1) + ', højt oppe');
+    }
+    place(marker, point);
+    board.append(marker);
+    return {point, marker, returning, picnic};
+  }
+
+  function score() {
+    document.querySelector('#count').textContent = collected + ' / ' + mission.points.length;
+  }
+
+  function clearTargets() {
+    for (const item of targets) item.marker.remove();
+    targets = [];
+  }
+
+  function showCarrots() {
+    const points = mission.trail ? remainingPoints.slice(0,1) : remainingPoints;
+    targets = points.map(point => target(point,mission.points.indexOf(point)));
+    if (mission.explore) return showFinds();
+    goal.textContent = mission.trail ? 'Følg spor ' + (collected+1) + ' af ' + mission.points.length
+      : mission.capacity ? 'Fyld kurven · ' + (collected%mission.capacity) + ' / 3'
+      : 'Find ' + mission.points.length + ' gulerødder';
+  }
+
+  function goHome() {
+    clearTargets();
+    const {point,place} = mission.goal || {point:home};
+    targets = [target(point,0,true)];
+    goal.textContent = remainingPoints.length ? 'Tøm kurven ' + (place ? 'ved ' + place : 'derhjemme')
+      : 'Hop ' + (place ? 'til ' + place : 'hjem til buret') + '!';
+  }
+
+  function collect() {
+    // Without 3D there is no jump button, so what hangs or lies high up is picked from the ground nearby.
+    const flat = game.dataset.ready === 'map';
+    const item = targets.find(({point:[u,v,up]}) => Math.hypot(u-position[0],v-position[1]) < (flat && up ? 5 : 1.25));
+    if (!item) return;
+    // Keep the pickup radius generous on the ground, but don't collect from a roof.
+    const [u,v,up=0] = item.point;
+    if (Math.abs(terrainAt(...position)+elevation-terrainAt(u,v)-(flat ? 0 : up))>(flat && up ? 5 : 1.25)) return;
+    if (item.returning) {
+      if (!item.picnic && (elevation>0 || Math.hypot(u-position[0],v-position[1])>.65)) return;
+      clearTargets();
+      if (item.picnic) goHome();
+      else if (remainingPoints.length) showCarrots();
+      else finishMission();
+      return;
+    }
+    take(item.point);
+  }
+
+  // One carrot leaves the mission, picked up by this rabbit or by another player on the same mission.
+  function take(point) {
+    const item = targets.find(target => target.point === point);
+    if (item) {
+      item.marker.remove();
+      targets.splice(targets.indexOf(item),1);
+    }
+    remainingPoints.splice(remainingPoints.indexOf(point),1);
+    collected++;
+    score();
+    const counter = document.querySelector('#count').parentElement;
+    counter.classList.remove('pickup');
+    void counter.offsetWidth;
+    counter.classList.add('pickup');
+    const returning = targets[0]?.returning;
+    if (!remainingPoints.length && mission.delivery) {
+      clearTargets();
+      targets = [target(mission.delivery.point,0,true,true)];
+      goal.textContent = 'Aflever ved ' + mission.delivery.place;
+    } else if (!remainingPoints.length || (mission.capacity && collected%mission.capacity===0)) {
+      goHome();
+    } else if (returning) {
+      // Someone else found one while this rabbit is on its way home with a full basket.
+    } else if (mission.trail) {
+      clearTargets();
+      showCarrots();
+    } else if (mission.capacity) {
+      goal.textContent = 'Fyld kurven · ' + (collected%mission.capacity) + ' / 3';
+    }
+  }
+
+  // Carrots and finds are the union of what every player on the same mission has: nothing is ever handed back.
+  function shareProgress(others) {
+    for (const other of others) {
+      for (const key of other.found) {
+        const find = finds.find(find => find.key === key);
+        if (!find || found.has(key)) continue;
+        keep(key);
+        announce(other.name + ' fandt ' + find.label + '! ' + find.icon,0xffdc54);
+        markDigs();
+      }
+      if (other.style !== styleId || other.level !== level || mission.explore) continue;
+      for (const index of other.taken) {
+        const point = mission.points[index];
+        if (!point || !remainingPoints.includes(point)) continue;
+        if (!started) joinedLate = true;
+        take(point);
+      }
+    }
+  }
+
+  function refreshHud() {
+    const active = powerLeft>0;
+    const label = powerName() + (active ? ' · ' + Math.ceil(powerLeft) + ' s'
+      : recharge>0 ? ' om ' + Math.ceil(recharge) + ' s' : touchLayout.matches ? '' : ' (F)');
+    if (power.textContent !== label) power.textContent = label;
+    power.disabled = recharge>0;
+    power.classList.toggle('active',active);
+    board.classList.toggle('powered',active);
+    game.classList.toggle('powered',active);
+    const text = seconds(elapsed);
+    if (stats.textContent !== text) stats.textContent = text;
+  }
+
+  function activate() {
+    if (recharge>0 || game.hidden) return;
+    powerLeft = duration();
+    recharge = 10;
+    started = true;
+    refreshHud();
+    if (!canvas.hidden) canvas.focus({preventScroll:true});
+  }
+  power.onclick = activate;
+
+  function tick(now) {
+    const before = position;
+    pages?.follow(position);
+    const indoors = !roofBelow(position) && world?.inside(position);
+    const steering = stickX !== 0 || stickY !== 0;
+    const manual = held.size > 0;
+    // The rabbit and the clock wait for the ground under a level that begins in town.
+    const waiting = !flying && !cell(position);
+    if (waiting !== arriving) {
+      arriving = waiting;
+      if (waiting) announce('Byen er på vej …');
+      clearTimeout(discoveryTimer);
+      discovery.hidden = !waiting;
+    }
+    if ((steering || manual) && !waiting) started = true;
+    const dt = document.hidden ? 0 : Math.max(0, Math.min(.12,(now-lastTime)/1000));
+    if (started && !mission.explore) elapsed += dt;
+    powerLeft = Math.max(0,powerLeft-dt);
+    recharge = Math.max(0,recharge-dt);
+    refreshHud();
+    const turn = held.has('KeyD') - held.has('KeyA');
+    const right = held.has('KeyE') || held.has('ArrowRight');
+    const left = held.has('KeyQ') || held.has('ArrowLeft');
+    const back = held.has('KeyS') || held.has('ArrowDown');
+    const forward = held.has('KeyW') || held.has('ArrowUp');
+    let dx = stickX + right - left, dy = stickY + back - forward;
+    const pace = indoors ? 2.6 : 5.5;
+    const throttle = steering ? Math.hypot(stickX,stickY) : !canvas.hidden && manual && dy>0 ? .6 : 1;
+    const speed = dt * pace * throttle * (rabbit === 'Stormy' && powerLeft>0 ? 1.5 : 1) * (leaping ? 1.35 : 1);
+    lastTime = now;
+    if (canvas.hidden) dx += turn;
+    else [dx,dy] = world.direction(dx,dy,turn,dt,manual);
+    if (flying) fly(dx,dy,dt);
+    else if (!waiting) moveRabbit(dx,dy,speed,dt,canvas.hidden);
+    if (!flying && world && !canvas.hidden && world.playBoules(before,position,elevation,dt))
+      discover('boules','Pletskud! Du vandt pétanquepokalen! 🏆',0xffc239);
+    const movedX = position[0]-before[0];
+    if (movedX) player.firstElementChild.style.scale = (movedX > 0) === (rabbit === 'Snefnug') ? '1' : '-1 1';
+    player.classList.toggle('moving', !!movedX || position[1]!==before[1]);
+    followMap();
+    place(player, position);
+    if (!flying) {
+      collect();
+      checkDiscoveries();
+    }
+    if (game.hidden) return;
+    dig.hidden = !digSite();
+    updateWayfinder();
+    const others = party?.others() || [];
+    shareProgress(others);
+    party?.share({point:position, elevation, dark:rabbit === 'Stormy', style:styleId, level, found:[...found],
+      taken:mission.points.flatMap((point,i) => remainingPoints.includes(point) ? [] : [i])});
+    showPeers(others);
+    if (!canvas.hidden) {
+      world.draw(now, position, rabbit === 'Stormy', targets, powerLeft>0, elevation, flying ? 0 : floorAt(position), others, flying);
+    }
+    frame = requestAnimationFrame(tick);
+  }
+
+  function leaveGame() {
+    flightUI(false);
+    window.cancelAnimationFrame(frame);
+    resetInput();
+    clearTargets();
+    party?.share(null);
+    showPeers([]);
+    wayfinder.setAttribute('hidden','');
+    clearTimeout(discoveryTimer);
+    discovery.hidden = true;
+    game.hidden = true;
+  }
+
+  function showLevels() {
+    if (!game.hidden) leaveGame();
+    menu.hidden = true;
+    result.hidden = true;
+    levels.hidden = false;
+    document.querySelector('#level-title').textContent = rabbit + ' · Vælg bane';
+    document.querySelector('#ability-info').textContent = rabbit === 'Stormy'
+      ? 'Spurt gør dig 50 % hurtigere i ' + duration() + ' sekunder. Find gulerødderne på kortet.'
+      : 'Vejviser peger mod det nærmeste mål i ' + duration() + ' sekunder.';
+    if (touchLayout.matches) {
+      document.querySelector('#ability-info').textContent += ' Styr med venstre tommel, og kig rundt med højre.'
+        + (flightAllowed ? ' Tryk to gange på Hop for at flyve.' : '');
+    }
+    if (styleHint) document.querySelector('#ability-info').textContent += ' ' + styleHint;
+    const count = starCount(), allStars = missions.length, next = (duration()-3)*2;
+    document.querySelector('#progress').textContent = count + ' / ' + allStars + ' ★' + (count===allStars
+      ? ' · Alle stjerner samlet!' : next<=allStars ? ' · Næste ekstra sekund ved ' + next + ' ★' : '');
+    document.querySelector('#finds-count').textContent = 'Fund ' + found.size + ' / ' + finds.length;
+    document.querySelector('#finds').replaceChildren(...finds.map(find => {
+      const chip = document.createElement('span'), has = found.has(find.key);
+      chip.textContent = has ? find.icon : '?';
+      chip.setAttribute('role','img');
+      chip.setAttribute('aria-label',has ? find.label : 'Ikke fundet endnu');
+      chip.classList.toggle('missing',!has);
+      return chip;
+    }));
+    const list = document.querySelector('#missions');
+    list.replaceChildren();
+    missions.forEach((stage,i) => {
+      const button = document.createElement('button');
+      const record = records[i];
+      const best = record?.[rabbit];
+      button.disabled = i>0 && !stage.open && !records[i-1]?.stars;
+      const hint = button.disabled ? 'Klar bane ' + i + ' først' : stage.task;
+      button.innerHTML = '<b>' + (i+1) + '</b><span>' + stage.name + '<small>' + hint + '</small>'
+        + (best ? '<small>Bedste ' + seconds(best) + '</small>' : '')
+        + '</span><span class="stars">' + stars(record?.stars || 0) + '</span>';
+      button.onclick = () => startMission(i);
+      list.append(button);
+    });
+    const recommended = missions.findIndex((stage,i) => !records[i]?.stars);
+    list.children[Math.max(0,recommended)].focus({preventScroll:true});
+  }
+
+  function startMission(index, stage = missions[index]) {
+    level = index;
+    mission = stage;
+    levels.hidden = true;
+    result.hidden = true;
+    game.hidden = false;
+    game.classList.toggle('exploring',!!mission.explore);
+    dig.hidden = true;
+    scoops.clear();
+    markDigs();
+    window.scrollTo(0,0);
+    world?.reset(mission.start,mission.points[0]);
+    discoveries.clear();
+    clearTimeout(discoveryTimer);
+    discovery.hidden = true;
+    view3D(!!world);
+    position = mission.start || home;
+    elevation = velocity = 0;
+    leaping = started = arriving = joinedLate = false;
+    elapsed = powerLeft = recharge = collected = 0;
+    power.classList.toggle('fast',rabbit === 'Stormy');
+    player.firstElementChild.classList.toggle('stormy', rabbit === 'Stormy');
+    player.firstElementChild.style.scale = '1';
+    followMap();
+    place(player, position);
+    remainingPoints = mission.points.slice();
+    showCarrots();
+    score();
+    refreshHud();
+    lastTime = performance.now();
+    frame = requestAnimationFrame(tick);
+  }
+
+  function finishMission() {
+    leaveGame();
+    const before = duration();
+    elapsed = Math.round(elapsed*10)/10;
+    const record = records[level] || {};
+    const best = record[rabbit];
+    record.stars = 1;
+    // A round joined after others had begun it earns the star, but its short clock is no record.
+    if (!joinedLate) record[rabbit] = Math.min(best || Infinity,elapsed);
+    records[level] = record;
+    let saved = true;
+    try { localStorage.setItem(storageKey(styleId),JSON.stringify(records)); }
+    catch (error) { saved = false; }
+    result.hidden = false;
+    document.querySelector('#congrats').textContent = rabbit + (mission.goal ? ' er i mål!' : ' er hjemme!');
+    document.querySelector('#awards').textContent = stars(1);
+    document.querySelector('#summary').textContent = mission.name + ' · ' + seconds(elapsed)
+      + (joinedLate ? '' : best && elapsed<best ? ' · Ny rekord!' : ' · Bedste tid ' + seconds(record[rabbit]));
+    const tips = [];
+    if (duration()>before) tips.push('Begge kaniners evner varer nu ' + duration() + ' sekunder!');
+    if (starCount()===missions.length) tips.push('Du har samlet alle ' + missions.length + ' stjerner!');
+    if (!saved) tips.push('Fremskridt gemmes kun, mens siden er åben.');
+    document.querySelector('#record').textContent = tips.join(' ');
+    const next = document.querySelector('#next');
+    next.hidden = level+1===missions.length;
+    (next.hidden ? document.querySelector('#all-levels') : next).focus();
+  }
+
+  choices.forEach(choice => {
+    choice.onclick = () => {
+      rabbit = choice.getAttribute('aria-label');
+      showLevels();
+    };
+  });
+  document.querySelector('#change').onclick = () => {
+    levels.hidden = true;
+    menu.hidden = false;
+    choices[0].focus({preventScroll:true});
+  };
+  document.querySelector('#explore').onclick = () => startMission(null,exploration);
+  document.querySelector('#next').onclick = () => startMission(level+1);
+  document.querySelector('#retry').onclick = () => startMission(level);
+  document.querySelector('#all-levels').onclick = showLevels;
+
+  document.querySelector('#back').onclick = showLevels;
+  window.addEventListener('keydown', event => {
+    if (game.hidden) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.code === 'KeyV' && !canvas.hidden && !event.repeat) return perspective.click();
+    if (event.code === 'KeyM' && world && !event.repeat) return view3D(canvas.hidden);
+    if (event.code === 'Space' && !canvas.hidden && event.target.tagName !== 'BUTTON') {
+      event.preventDefault();
+      if (!event.repeat) jumpPress(event);
+    }
+    if (flying && (event.code === 'KeyR' || event.code === 'KeyC')) {
+      event.preventDefault();
+      if (!event.repeat) {
+        held.add(event.code);
+        targetHeight = elevation;
+      }
+      return;
+    }
+    if (event.key === 'Escape') return showLevels();
+    if (event.code === 'KeyF' && !event.repeat) activate();
+    if (event.code === 'KeyG' && !event.repeat) scoop();
+    if (movementKeys.has(event.code)) {
+      event.preventDefault();
+      if (event.repeat) return;
+      if (!canvas.hidden) canvas.focus({preventScroll:true});
+      held.add(event.code);
+    }
+  });
+  window.addEventListener('keyup', event => held.delete(event.code));
+
+</script>
+<script type="module">
+  import { createWorld, loadWorld, styles } from './world.js';
+  const picker = document.querySelector('#styles');
+  const styleKey = 'rabbit-style-v1-' + rabbitHost.account;
+  let savedStyle;
+  try { savedStyle = localStorage.getItem(styleKey); } catch {}
+  let selected = styles.find(style => style.id === savedStyle) || styles[0];
+  function selectStyle(style) {
+    selected = style;
+    styleId = style.id;
+    missions = levelSets[styleId];
+    records = progress[styleId];
+    for (const surface of document.querySelectorAll('#menu, #levels, #result, #game')) surface.dataset.style = style.id;
+    adoptStyle(style);
+    styleHint = style.hint || '';
+    document.querySelector('#dig-hint').textContent = medievalStreets
+      ? 'Grav efter skatte ved vagttårnet, og led efter jordbunker.'
+      : 'Grav i sandkassen, og led efter jordbunker.';
+    mapStyle = style;
+    drawMap();
+    finds.forEach((find,i) => Object.assign(find,originalFinds[i],style.finds?.[find.key]));
+    document.documentElement.style.setProperty('--rabbit-filter',style.filter);
+    for (const button of picker.children) button.setAttribute('aria-pressed',button.value === style.id);
+    world?.setStyle(style);
+  }
+  for (const style of styles) {
+    const button = document.createElement('button');
+    button.value = style.id;
+    button.textContent = style.label;
+    button.onclick = () => {
+      selectStyle(style);
+      try { localStorage.setItem(styleKey,style.id); } catch {}
+    };
+    picker.append(button);
+  }
+  selectStyle(selected);
+  picker.hidden = false;
+
+  const crowd = document.querySelector('#crowd');
+  party = await rabbitHost.joinParty?.(name => game.hidden || announce(name + ' er med i haven!',0x93d9ff), names => {
+    crowd.hidden = !names.length;
+    crowd.textContent = '🐰 ' + names.length;
+    crowd.title = names.join(', ');
+    crowd.setAttribute('aria-label',names.length === 1 ? names[0] + ' er forbundet' : names.length + ' andre er forbundet');
+  });
+  try {
+    const files = await loadWorld();
+    buildGrid(files);
+    // The walls have just appeared, perhaps around the rabbit.
+    if (!game.hidden && !walkable[cell(position)]) position = mission.start || home;
+    world = await createWorld(canvas, files);
+    world?.setStyle(selected);
+    if (world) markDigs();
+    if (world && !game.hidden && started) toggle.hidden = false;
+    if (world && !game.hidden && !started) {
+      world.reset(mission.start,mission.points[0]);
+      view3D(true);
+    }
+  } catch (error) {
+    console.warn('3D', error);
+  } finally {
+    game.dataset.ready = world ? '3d' : 'map';
+  }
+</script>
+</body>
+</html>

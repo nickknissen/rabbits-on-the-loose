@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import {before,test} from 'node:test';
+import {arrive,inTheAir,stand,useStyle} from './game.mjs';
+
+const stages = Object.entries(levelSets).flatMap(([style,list]) =>
+  list.filter(stage => stage.start).map(stage => ({style,...stage})));
+const stopsOf = ({start,points,delivery,goal}) =>
+  [start,...points,...(delivery ? [delivery.point] : []),goal?.point || home];
+
+// The open ground under every level, noted down once, as the styles share it.
+const step = 1/3, margin = 12, all = stages.flatMap(stopsOf);
+const left = Math.min(...all.map(p => p[0]))-margin, top = Math.min(...all.map(p => p[1]))-margin;
+const wide = Math.ceil((Math.max(...all.map(p => p[0]))+margin-left)/step);
+const deep = Math.ceil((Math.max(...all.map(p => p[1]))+margin-top)/step);
+const open = new Uint8Array(wide*deep);
+
+before(async () => {
+  // The game only keeps the pieces around the rabbit, so this takes a block at a time,
+  // small enough for the pieces at all its corners to be kept at once.
+  const block = 135, at = (i,j) => [left+i*step,top+j*step];
+  for (let b=0; b<deep; b+=block) for (let a=0; a<wide; a+=block) {
+    for (const [i,j] of [[a,b],[a+block-1,b],[a,b+block-1],[a+block-1,b+block-1]])
+      if (!atHome(at(i,j))) await arrive(at(i,j));
+    for (let j=b; j<Math.min(deep,b+block); j++) for (let i=a; i<Math.min(wide,a+block); i++)
+      open[j*wide+i] = walkable[cell(at(i,j))];
+  }
+});
+
+function connected(from, to) {
+  const spot = ([u,v]) => Math.round((v-top)/step)*wide+Math.round((u-left)/step);
+  const seen = new Uint8Array(open.length), goal = spot(to), queue = [spot(from)];
+  if (!open[queue[0]]) return false;
+  seen[queue[0]] = 1;
+  for (const i of queue) {
+    if (i === goal) return true;
+    for (const next of [i+1,i-1,i+wide,i-wide]) {
+      if (seen[next] || !open[next]) continue;
+      seen[next] = 1;
+      queue.push(next);
+    }
+  }
+  return false;
+}
+
+// One hop from somewhere around it reaches a raised carrot.
+function caught([u,v,up]) {
+  for (let k=0; k<16; k++) {
+    stand([u+3*Math.cos(k*Math.PI/8),v+3*Math.sin(k*Math.PI/8)]);
+    if (!walkable[cell(position)]) continue;
+    takeOff();
+    for (let i=0; i<300 && inTheAir(); i++) {
+      const far = Math.hypot(u-position[0],v-position[1]);
+      moveRabbit(u-position[0],v-position[1],Math.min(far,5.5/60),1/60);
+      if (far<1.25 && Math.abs(terrainAt(...position)+elevation-terrainAt(u,v)-up)<1.25) return true;
+    }
+  }
+  return false;
+}
+
+test('every style has levels in town',() => {
+  assert.deepEqual(Object.values(levelSets).map(list => list.filter(stage => stage.start).length),[2,3,3,3]);
+});
+
+for (const stage of stages) test(`every town level can be finished: ${stage.style}, ${stage.name}`,async () => {
+  useStyle(stage.style);
+  const stops = stopsOf(stage);
+  for (let k=1; k<stops.length; k++) assert.ok(connected(stops[k-1],stops[k]),`no way to stop ${k}`);
+  for (const point of stage.points) if (point[2]) {
+    await arrive(point,true);
+    assert.ok(caught(point),`out of reach: ${point}`);
+  }
+});

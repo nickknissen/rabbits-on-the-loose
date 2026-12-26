@@ -1,0 +1,42 @@
+# Rabbits on the loose
+
+**[Play it here](https://nickknissen.github.io/rabbits-on-the-loose/)**
+
+*Kaniner på fri fod* is a 3D browser game in Danish. Two rabbits, Snefnug and Stormy, are out of their cage. Collect the carrots, hop
+home, dig for treasure and explore a whole town, in four styles: ordinary, manga, medieval and a moon base with
+low gravity.
+
+It is plain JavaScript and three.js, with nothing to install or build:
+
+```sh
+python3 -m http.server --directory game
+```
+
+Then open http://localhost:8000.
+
+## How it fits together
+
+- `game/index.html` is the page and the game loop. `levels.js` and `movement.js` are plain scripts whose names it
+  uses directly; `world.js` and the rest are modules that draw.
+- `game/town/` is the town, in pieces of 48 metres that are fetched as the rabbit comes near. Distances are in
+  centimetres from the middle of the town. The script that makes them is not part of this repository.
+- `game/home/` is the home the rabbits live in. It is made up, and `scripts/build_home.py` writes everything in it
+  but `home.js`.
+
+## On another site
+
+`game/` can be served from any folder. A site with the game inside it can serve its own `host.js`, which names the
+player's account, adds a link out of the game and lets players meet, and its own `home/`.
+
+## Tests
+
+```sh
+node --test tests/*.test.mjs
+uvx --from playwright==1.60 playwright install chromium
+uvx --with playwright==1.60 --with pytest-playwright pytest tests/browser
+```
+
+## Licence
+
+The code is under the MIT licence in `LICENSE`. The town is made from Danish public data under CC BY 4.0; see
+`CREDITS.md`.
