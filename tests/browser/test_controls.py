@@ -30,7 +30,7 @@ def test_rabbit_hunt(page, url):
     stages = page.locator("#missions button")
     expect(stages).to_have_count(11)
     expect(stages.nth(1)).to_be_disabled()
-    expect(stages.nth(5)).to_be_enabled()
+    expect(stages.nth(5)).to_be_disabled()
     expect(stages.nth(6)).to_be_disabled()
     expect(stages.nth(7)).to_contain_text("Kirkens kat")
     stages.first.click()

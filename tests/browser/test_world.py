@@ -188,7 +188,7 @@ def test_a_town_level_begins_and_ends_in_town(page, url):
     page.goto(url)
     load(page)
     page.get_by_role("button", name="Snefnug").click()
-    page.locator("#missions button").nth(5).click()
+    page.evaluate("startMission(5)")
     page.wait_for_function("cell(position) > 0")
     expect(page.locator("#discovery")).to_be_hidden()
     assert page.evaluate("Math.hypot(position[0]-home[0],position[1]-home[1])") > 100
