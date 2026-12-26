@@ -259,9 +259,10 @@ function lop(scene, dark) {
   const fur = dark ? 0x39323a : 0xfff7ee;
   const spots = dark ? 0x918a88 : 0x98989d;
   const oval = (color, position, size) => mesh(body,sphere,color,position,size);
-  oval(fur,[0,1.02,-.35],[1.82,1.77,2.3]);
+  // Named for styles.js, which hangs a scarf on the one and a hat on the other.
+  oval(fur,[0,1.02,-.35],[1.82,1.77,2.3]).name = 'torso';
   oval(spots,[0,1.57,-.66],[1.33,.68,1.15]);
-  oval(fur,[0,1.56,.69],[1.92,1.74,1.67]);
+  oval(fur,[0,1.56,.69],[1.92,1.74,1.67]).name = 'skull';
   oval(0xfff6eb,[0,1.04,-1.47],[.76,.76,.76]);
 
   for (const side of [-1,1]) {
@@ -768,6 +769,42 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
   }
   setStyle(styles[0]);
 
+  // What one of the player's rabbits wears: a list from wardrobe.js. It may still sit where it last hid.
+  function setWear(dark, items) {
+    const hider = guests.get('hider');
+    for (const body of [bunnies[Number(dark)],...hider?.dark === dark ? [hider.body] : []]) {
+      body.userData.wear = items;
+      dressRabbit(body,style);
+    }
+  }
+  // Draws one of the player's rabbits in what it wears on a 2D canvas, from the front and a little to the side.
+  // It sits still in a scene of its own, and the page has to be showing something other than the world.
+  let studio;
+  function portrait(picture, dark) {
+    if (!studio) {
+      studio = {scene:new T.Scene(),camera:new T.PerspectiveCamera(25,1,.1,5),sun:new T.DirectionalLight(0xffffff,2.15)};
+      studio.sitters = [lop(studio.scene,false),lop(studio.scene,true)];
+      studio.scene.background = new T.Color();
+      studio.sun.position.set(-1,2,2);
+      studio.scene.add(studio.sun,new T.HemisphereLight(0xffffff,0xe6dcc8,1.78));
+      studio.camera.position.set(.52,.36,.72);
+      studio.camera.lookAt(0,.15,0);
+    }
+    studio.scene.background.set(style.id === 'moon' ? 0x6f5fc0 : 0xd9efd2);
+    studio.sitters.forEach((body,i) => { body.visible = i === Number(dark); });
+    const body = studio.sitters[Number(dark)];
+    body.userData.wear = bunnies[Number(dark)].userData.wear;
+    dressRabbit(body,style);
+    // `draw` sets the size back.
+    renderer.setSize(picture.clientWidth*2,picture.clientHeight*2,false);
+    studio.camera.aspect = picture.clientWidth/picture.clientHeight;
+    studio.camera.updateProjectionMatrix();
+    renderer.render(studio.scene,studio.camera);
+    picture.width = canvas.width;
+    picture.height = canvas.height;
+    picture.getContext('2d').drawImage(canvas,0,0);
+  }
+
   // The chasers of a level, as movement.js moves them. One that dozes lies flat, and one on the run bounds.
   function showChasers(chasers, now) {
     chasers.forEach(({at:[u,v],facing,mood},i) => {
@@ -818,6 +855,8 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
         actors.add(group);
         group.add(tag);
         guest = {group,tag,body:lop(group,dark),dark,u,v,y:elevation,facing:0,stride:0};
+        // The one that hides is the player's other rabbit. Real guests' clothes are not known here.
+        if (id === 'hider') guest.body.userData.wear = bunnies[Number(dark)].userData.wear;
         dressRabbit(guest.body,style);
         // The player's own best run is seen through.
         if (id === 'ghost') guest.body.traverse(part => part.material && Object.assign(part.material,{transparent:true,opacity:.45}));
@@ -1068,6 +1107,8 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
   return {
     ...interior,
     setStyle,
+    setWear,
+    portrait,
     setNight(on) {
       if (night === on) return;
       night = on;

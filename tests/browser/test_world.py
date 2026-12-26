@@ -311,7 +311,7 @@ def test_every_style_makes_a_picture(page, url):
 def test_style_artwork_behind_every_screen(shared_game, style):
     page = shared_game
     page.locator(f"#styles button[value={style}]").click()
-    for screen in ("#menu", "#levels", "#result"):
+    for screen in ("#menu", "#levels", "#wardrobe", "#result"):
         artwork = page.locator(screen).evaluate("el => getComputedStyle(el).backgroundImage")
         assert f"garden-{style}.webp" in artwork, screen
 

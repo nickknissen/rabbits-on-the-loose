@@ -1,5 +1,5 @@
 // The rabbit game's world and movement rules without a browser.
-// levels.js and movement.js are plain scripts, so importing this makes their names global, to read and to set.
+// levels.js, movement.js and wardrobe.js are plain scripts, so importing this makes their names global, to read and to set.
 import {readFile} from 'node:fs/promises';
 import {setImmediate} from 'node:timers/promises';
 import vm from 'node:vm';
@@ -10,7 +10,8 @@ export const load = name => json(new URL(name,root));
 
 globalThis.window = globalThis;
 globalThis.fetch = async url => ({ok:true,json:() => json(url)});
-for (const url of [new URL('home/home.js',root),new URL('levels.js',root),new URL('movement.js',root)])
+for (const url of [new URL('home/home.js',root),new URL('levels.js',root),new URL('movement.js',root),
+  new URL('wardrobe.js',root)])
   vm.runInThisContext(await readFile(url,'utf8'),{filename:url.pathname});
 
 const {loadWorld,styles} = await import(new URL('world.js',root));

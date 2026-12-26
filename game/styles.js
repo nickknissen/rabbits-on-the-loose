@@ -11,7 +11,8 @@ export const styles = [
   {
     id:'manga', label:'Manga', filter:'none',
     sky:0xcdeeff, fog:0xcdeeff, sunlight:0xffffff, ambient:0xffffff, bounce:0xb9c4ee,
-    decorate:festivalDress,
+    // `wear` fits what a rabbit wears from wardrobe.js to the costume: how much wider a scarf is and higher a hat sits.
+    decorate:festivalDress, wear:{girth:1.1, lift:0, inked:true},
     chaser:{name:'Ræven', icon:'🦊', fur:0xe8642a, patch:0xfff6eb, tail:'bushy'},
     map:'map-manga.webp',
     finds:{
@@ -58,7 +59,7 @@ export const styles = [
   {
     id:'moon', label:'Månebase', filter:'none',
     sky:0x6f5fc0, fog:0x6f5fc0, sunlight:0xffffff, ambient:0xe6e4ff, bounce:0x8d86d8,
-    decorate:spaceSuit,
+    decorate:spaceSuit, wear:{girth:1.14, lift:.52},
     chaser:{name:'Vagtrobotten', icon:'🤖', fur:0xd8dcf4, patch:0x7f86c9, eye:0xff4a3a, robot:true},
     // A hop rises 5.3 units and lasts 2.7 seconds. `leap` is the speed off the trampoline.
     gravity:6, leap:12,
@@ -179,6 +180,7 @@ function spaceSuit(body) {
   add(bead,glint,[-1.16,1.96,1.52],[.13,.18,.08],.3);
   add(hoop,0x7f86ad,[0,3.02,.62],[.07,.46,.07]);
   add(bead,stripe,[0,3.3,.62],[.28,.28,.28]);
+  for (const part of suit.children.slice(-2)) part.name = 'crest';
   return suit;
 }
 
@@ -194,7 +196,109 @@ function royalCrown() {
     tip.position.set(.44*Math.cos(i*Math.PI/4),.28,.44*Math.sin(i*Math.PI/4));
     crown.add(tip);
   }
+  for (const part of crown.children) part.name = 'crest';
   return crown;
+}
+
+const spire = new T.ConeGeometry(.5,1,20), tube = new T.CylinderGeometry(.5,.5,1,24);
+// The hats by their keys in wardrobe.js, in the rabbit's own measures from the top of its head. `a` and `b` are colors.
+const hats = {
+  party(add,[a,b]) {
+    add(spire,a,[0,.56,0],[.95,1.3,.95]);
+    for (const [turn,y] of [[.3,.2],[2.4,.2],[4.5,.2],[1.3,.55],[3.4,.55],[5.5,.55],[2.4,.8]]) {
+      const out = .475*(1.21-y)/1.3;
+      add(bead,b,[out*Math.sin(turn),y,out*Math.cos(turn)],[.17,.17,.17]);
+    }
+    add(bead,b,[0,1.24,0],[.32,.32,.32]);
+  },
+  bobble(add,[a,b]) {
+    add(bead,a,[0,.02,0],[1.42,1.2,1.34]);
+    add(tube,b,[0,-.04,0],[1.52,.28,1.44]);
+    add(bead,b,[0,.72,0],[.46,.46,.46]);
+  },
+  straw(add,[a,b]) {
+    add(tube,a,[0,0,0],[2.3,.08,2.1]);
+    add(bead,a,[0,.08,0],[1.22,1,1.16]);
+    add(tube,b,[0,.13,0],[1.26,.18,1.2]);
+  },
+  top(add,[a,b]) {
+    add(tube,a,[0,0,0],[1.75,.09,1.65]);
+    add(tube,a,[0,.52,0],[1.1,1,1.04]);
+    add(tube,b,[0,.16,0],[1.16,.2,1.1]);
+  },
+  wizard(add,[a,b]) {
+    add(tube,a,[0,0,0],[2.05,.08,1.95]);
+    add(spire,a,[0,.86,0],[1.2,1.7,1.14]);
+    add(tube,b,[0,.12,0],[1.2,.17,1.14]);
+    for (const [turn,y] of [[.5,.5],[2.6,.45],[4.6,.55],[1.6,.85],[3.6,.9],[5.7,.95]]) {
+      const out = .6*(1.71-y)/1.7;
+      add(bead,b,[out*Math.sin(turn),y,out*Math.cos(turn)],[.16,.16,.16]);
+    }
+  },
+};
+// Thick knots of yarn around the neck, and an end that hangs down the back where the player sees it.
+function scarf(add,colors) {
+  const knots = 18, color = i => colors[i%colors.length];
+  for (let i=0; i<knots; i++) {
+    const turn = i*2*Math.PI/knots;
+    add(bead,color(Math.floor(i/(colors.length>1 ? 1.5 : 1))),[.95*Math.sin(turn),.95*Math.cos(turn),0],[.42,.42,.42]);
+  }
+}
+function scarfEnd(add,colors) {
+  [[.98,.02,-.55],[.94,-.2,-.25],[.83,-.42,-.45],[.65,-.62,-.75],[.41,-.78,-1.05]].forEach(([y,z,pitch],i) =>
+    add(crate,colors[i%colors.length],[.42,y,z],[.46,.14,.3],pitch));
+}
+
+const cloths = new Map();
+function cloth(color) {
+  if (!cloths.has(color)) cloths.set(color,new T.MeshLambertMaterial({color}));
+  return cloths.get(color);
+}
+// Puts on what is in `body.userData.wear`, from wardrobe.js, in place of what the rabbit wore before.
+// A hat hangs on the mesh of the head and a scarf on that of the body, so each follows whatever moves it.
+function fitWearables(body,style) {
+  const {girth = 1, lift = 0, inked} = style.wear || {}, wear = body.userData.wear || [];
+  for (const kind of ['hat','scarf']) {
+    const holder = body.getObjectByName(kind === 'hat' ? 'skull' : 'torso');
+    const previous = holder.getObjectByName(kind);
+    if (previous) holder.remove(previous);
+    const item = wear.find(item => item.kind === kind);
+    if (kind === 'hat') body.getObjectByName('costume')?.traverse(part => { if (part.name === 'crest') part.visible = !item; });
+    if (!item) continue;
+    // The meshes of the rabbit are stretched spheres. This undoes the stretch, to work in its own measures.
+    const group = new T.Group();
+    group.name = kind;
+    group.scale.set(1/holder.scale.x,1/holder.scale.y,1/holder.scale.z);
+    holder.add(group);
+    const adder = parent => (geometry,color,position,size,pitch = 0) => {
+      const part = new T.Mesh(geometry,cloth(color));
+      part.position.set(...position);
+      part.scale.set(...size);
+      part.rotation.x = pitch;
+      parent.add(part);
+      if (!inked) return;
+      const line = new T.Mesh(geometry,ink);
+      line.position.copy(part.position);
+      line.rotation.copy(part.rotation);
+      line.scale.copy(part.scale).addScalar(.065);
+      parent.add(line);
+    };
+    const seat = new T.Group();
+    group.add(seat);
+    if (kind === 'hat') {
+      seat.position.set(0,.8+lift,-.04);
+      hats[item.key](adder(seat),item.colors);
+    } else {
+      seat.position.set(0,.23,.55);
+      seat.rotation.x = -.48;
+      seat.scale.setScalar(girth);
+      scarf(adder(seat),item.colors);
+      const end = new T.Group();
+      end.scale.setScalar(girth);
+      group.add(end);
+      scarfEnd(adder(end),item.colors);
+    }
+  }
 }
 
 export function dressRabbit(body,style) {
@@ -205,6 +309,7 @@ export function dressRabbit(body,style) {
     costume.name = 'costume';
     body.add(costume);
   }
+  fitWearables(body,style);
 }
 
 // One repeating wall and roof tile per style, shared across the neighborhood.

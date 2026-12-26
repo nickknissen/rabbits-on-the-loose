@@ -75,7 +75,7 @@ def game(page, url):
 # Back to the start menu, and what a test on the shared game must leave as it was.
 START_OVER = """() => {
     if (!game.hidden) leaveGame();
-    levels.hidden = result.hidden = true;
+    levels.hidden = wardrobe.hidden = result.hidden = true;
     menu.hidden = false;
     if (styleId !== 'regular') document.querySelector('#styles [value=regular]').click();
     rabbit = undefined;
