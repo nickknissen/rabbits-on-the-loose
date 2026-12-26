@@ -15,7 +15,8 @@ const wearables = [
 const wearable = key => wearables.find(item => item.key === key);
 
 // What a finished level pays, each time. Hide-and-seek has no carrots, so finding the rabbit pays instead.
-const carrotsFor = stage => stage.hides ? 3 : stage.points.length;
+// A won race pays the carrots it took to win it.
+const carrotsFor = stage => stage.hides ? 3 : stage.race ? Math.ceil(stage.points.length/2) : stage.points.length;
 // What the levels finished before there was a purse would have paid. `finished` has rows by style and level.
 const carrotsSoFar = finished => Object.entries(finished).reduce((sum,[style,rows]) =>
   sum+Object.keys(rows).reduce((part,i) => part+carrotsFor(levelSets[style][i]),0),0);
