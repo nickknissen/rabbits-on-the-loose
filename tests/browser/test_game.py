@@ -264,6 +264,133 @@ def test_the_best_run_comes_back_as_a_ghost(game):
     assert page.evaluate("ghostNow().length") == 0
 
 
+# Stops the game's own clock, so `pass(seconds)` can draw the rabbit standing still for a while.
+# It gives what the rabbit did on the way and how it holds its head, ears and paws at the end.
+OWN_CLOCK = """() => {
+    cancelAnimationFrame(frame);
+    let now = performance.now();
+    globalThis.pose = () => {
+        const parts = [];
+        world.stage.actors.children.find(body => body.visible && body.userData.life).traverse(part => {
+            if (['head','ear','paw'].includes(part.name)) parts.push([part.name,...part.rotation.toArray().slice(0,3),...part.position]);
+        });
+        return parts;
+    };
+    globalThis.pass = (seconds, step = .05, others = []) => {
+        const seen = new Set();
+        for (let t=0; t<seconds-step/2; t+=step) {
+            now += step*1000;
+            world.direction(0,0,0,step,false);
+            world.draw(now,position,rabbit === 'Stormy',[],false,elevation,floorAt(position),others);
+            seen.add(world.antic);
+        }
+        return [...seen];
+    };
+}"""
+
+
+def test_a_rabbit_left_alone_moves_its_ears_and_grooms_until_it_is_steered(game):
+    page = game
+    page.locator(".choice").first.click()
+    page.locator("#missions button").first.click()
+    page.evaluate(OWN_CLOCK)
+    before = page.evaluate("[position,elevation,elapsed]")
+    page.evaluate("pass(.1)")
+    rest = page.evaluate("pose()")
+    assert {part[0] for part in rest} == {"head", "ear", "paw"}
+    assert "twitch" in page.evaluate("pass(5.5)")
+    page.evaluate("pass(1.5)")
+    assert page.evaluate("world.antic") == "groom"
+    assert page.evaluate("pose()") != rest
+    # Turning on the spot is enough to end it, in the same picture.
+    page.evaluate("world.direction(0,0,1,.05,true); pass(.05)")
+    assert page.evaluate("world.antic") is None
+    assert page.evaluate("pose()") == rest
+    # It is the time that counts, not the number of pictures.
+    page.evaluate("pass(6.9,.1)")
+    assert page.evaluate("world.antic") == "groom"
+    page.evaluate("world.direction(0,-1,0,.05,false); pass(.05)")
+    assert page.evaluate("world.antic") is None
+    assert page.evaluate("[position,elevation,elapsed]") == before
+
+
+def test_the_ghost_sits_still_while_the_other_rabbits_groom(game):
+    page = game
+    page.locator(".choice").first.click()
+    page.locator("#missions button").first.click()
+    page.evaluate(OWN_CLOCK)
+    tilts = page.evaluate("""() => {
+        const at = id => ({id,name:id,point:[position[0]+1,position[1]],elevation:0,dark:id === 'ghost'});
+        pass(7.5,.05,[at('ghost'),at('hider')]);
+        return world.stage.actors.children.filter(group => group.name === 'guest')
+            .map(group => group.getObjectByName('head').rotation.x);
+    }""")
+    assert tilts[0] == 0 and tilts[1] > 0.1
+
+
+def test_a_carrot_is_nibbled_on_the_way(game):
+    page = game
+    page.locator(".choice").first.click()
+    page.locator("#missions button").first.click()
+    page.evaluate(OWN_CLOCK)
+    result = page.evaluate(f"""() => {{
+        pass(.1);
+        {NEXT_CARROT};
+        const before = JSON.stringify([position,elevation,elapsed]);
+        collect();
+        pass(.2);
+        const during = world.antic, tilt = pose()[0][1];
+        const [x] = position, move = () => {{ moveRabbit(1,0,.05,.05); pass(.05); }};
+        const same = JSON.stringify([position,elevation,elapsed]) === before;
+        move();
+        const moving = [world.antic,Math.abs(position[0]-x)>.04];
+        pass(.6);
+        return {{during,tilt,same,moving,after:world.antic}};
+    }}""")
+    assert result["during"] == "nibble" and result["tilt"] > 0.1
+    assert result["same"] and result["moving"] == ["nibble", True]
+    assert result["after"] is None
+
+
+def test_the_rabbit_does_a_binky_behind_the_result(game):
+    page = game
+    page.locator(".choice").first.click()
+    page.locator("#missions button").first.click()
+    # The other rabbit is hidden by the first picture.
+    page.wait_for_function("world.stage.actors.children.filter(body => body.userData.life && body.visible).length === 1")
+    page.evaluate("elapsed = 12.34; spot = JSON.stringify([position,elevation]); finishMission()")
+    page.wait_for_function("world.antic === 'binky'")
+    expect(page.locator("#result")).to_have_class("screen finale")
+    expect(page.locator("#world")).to_be_visible()
+    expect(page.locator("#back")).to_be_hidden()
+    assert page.evaluate("[elapsed,records[0].Snefnug]") == [12.3, 12.3]
+    page.wait_for_function("world.antic !== 'binky'")
+    assert page.evaluate("JSON.stringify([position,elevation]) === spot && elapsed === 12.3")
+    page.locator("#retry").click()
+    expect(page.locator("#result")).to_be_hidden()
+    assert page.evaluate("world.antic") is None
+
+    # A new level finished before its first picture has nothing to show, and the old jump does not go on in it.
+    page.wait_for_function("elapsed === 0 && world.binky()")
+    page.evaluate("finishMission(); startMission(0); finishMission()")
+    expect(page.locator("#result")).to_have_class("screen")
+    page.evaluate("new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
+
+
+def test_reduced_motion_keeps_the_rabbit_still(game):
+    page = game
+    page.emulate_media(reduced_motion="reduce")
+    page.locator(".choice").first.click()
+    page.locator("#missions button").first.click()
+    page.evaluate(OWN_CLOCK)
+    assert page.evaluate("pass(7.5)") == [None]
+    page.evaluate(f"{NEXT_CARROT}; collect()")
+    assert page.evaluate("pass(.2)") == [None]
+    page.evaluate("finishMission()")
+    expect(page.locator("#result")).to_have_class("screen")
+    expect(page.locator("#world")).to_be_hidden()
+
+
 def test_a_carrot_is_heard_until_the_sound_is_turned_off(page, url):
     page.add_init_script(COUNT_NOTES)
     page.goto(url)

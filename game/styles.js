@@ -125,7 +125,7 @@ function festivalDress(body) {
         add(bead,color,[side*(x+out),y,z],[.14,size,size]);
     }
   }
-  const contours = [...body.children,...dress.children];
+  const contours = [...body.userData.parts,...dress.children];
   for (const part of contours) {
     const line = new T.Mesh(part.geometry,ink);
     line.position.copy(part.position);
