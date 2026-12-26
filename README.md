@@ -27,6 +27,8 @@ Then open http://localhost:8000.
 - The rabbits move their ears and groom themselves when they stand still, nibble at a carrot they pick up and do a
   binky, a jump for joy, at the end of a level. `enliven` in `world.js` does it for show, and the rules know nothing
   of it. It keeps still for those who ask their device for reduced motion.
+- A finished level pays its carrots into a purse, and `wardrobe.js` has the hats and scarves they buy, with their
+  prices and rules. The shapes are in `styles.js`, and each rabbit wears its own.
 - `game/sound.js` makes every sound in the browser as it is needed, with a voice for each style. There are no sound
   files.
 - `game/gamepad.js` lets a gamepad play everything, menus included, by moving the focus between the buttons on

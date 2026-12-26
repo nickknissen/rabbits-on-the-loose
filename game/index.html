@@ -378,6 +378,40 @@
   #result.finale:not([hidden]) ~ #game { display: block !important; position: fixed; inset: 0; }
   #result.finale ~ #game > :not(#world) { visibility: hidden; }
   @keyframes arrive { from { opacity: 0; translate: 0 40px; pointer-events: none; } }
+  .status { display: flex; align-items: center; gap: 10px; margin: 8px 0 14px; }
+  .status #progress { flex: 1; margin: 0; }
+  .carrots { white-space: nowrap; }
+  .carrots img { width: 22px; vertical-align: middle; }
+  #purse { display: inline-block; }
+  #outfit { display: grid; gap: 12px; margin: 14px 0 12px; }
+  #portrait { width: 180px; height: 180px; margin: auto; border-radius: 24px; background: #d9efd2; overflow: hidden; }
+  #portrait canvas { display: block; width: 100%; height: 100%; filter: var(--rabbit-filter, none); }
+  #portrait .bunny { width: 100%; }
+  #clothes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  #clothes button {
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: 3px;
+    padding: 8px 4px;
+    background: white;
+    border: 2px solid #d5dacd;
+    border-radius: 18px;
+    font-size: 14px;
+    line-height: 1.15;
+  }
+  #clothes button:focus-visible { border-color: #167c79; }
+  #clothes button:enabled:active { scale: .97; }
+  #clothes button:disabled { background: #eeede2; color: #66695e; cursor: default; }
+  #clothes :disabled svg { opacity: .55; }
+  #clothes [aria-pressed=true] { background: #e2efe2; border-color: #167c79; }
+  #clothes svg { width: 48px; height: 40px; }
+  #clothes small { margin-top: auto; font: 800 13px/1.3 Nunito, sans-serif; }
+  #clothes small img { width: 16px; }
+  @media (max-width: 480px) and (orientation: portrait) {
+    #portrait { width: 138px; height: 138px; }
+    #clothes { grid-template-columns: 1fr 1fr; }
+  }
   .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin: 14px 0 6px; }
   .primary, #power { background: #167c79; color: white; box-shadow: 0 4px #164e48; }
   #power.fast { background: #7844a1; box-shadow: 0 4px #532e6f; }
@@ -580,6 +614,15 @@
     #finds { margin-top: 3px; font-size: 16px; }
     #finds span { width: 25px; }
     #finds .missing { font-size: 14px; }
+    .status { margin: 4px 0 8px; }
+    .status #progress { padding: 5px; }
+    #outfit { grid-template-columns: auto 1fr; margin: 8px 0; }
+    #clothes button { padding: 2px 4px; }
+  }
+  @media (orientation: landscape) and (max-width: 700px) {
+    #portrait { width: 110px; height: 150px; }
+    #clothes { gap: 5px; }
+    #clothes button, #clothes small { font-size: 12px; }
   }
   @media (any-pointer: coarse) and (orientation: landscape) and (max-height: 540px),
          (max-width: 600px) and (orientation: landscape) {
@@ -642,7 +685,10 @@
   <section class="sheet">
     <h2 id="level-title"></h2>
     <p id="ability-info"></p>
-    <p id="progress"></p>
+    <div class="status">
+      <p id="progress"></p>
+      <button class="pill carrots" id="dress-up">Garderobe · <img src="carrot.svg" alt="Gulerødder"> <span></span></button>
+    </div>
     <div id="missions"></div>
     <small>Kom i mål med alle gulerødderne for at få en stjerne. Vær hurtig, og få to eller tre.</small>
     <div class="actions">
@@ -656,11 +702,24 @@
     <small>Byen bygger på data fra Klimadatastyrelsen, GeoDanmark og BBR, bearbejdet til spillet (<a href="https://creativecommons.org/licenses/by/4.0/deed.da" target="_blank" rel="noopener">CC BY 4.0</a>).</small>
   </section>
 </main>
+<main class="screen" id="wardrobe" hidden>
+  <section class="sheet">
+    <h2 id="wardrobe-title"></h2>
+    <p>Klar baner, og køb tøj for gulerødderne.</p>
+    <span class="pill carrots" id="purse" aria-live="polite"><img src="carrot.svg" alt="Gulerødder"> <span></span></span>
+    <div id="outfit">
+      <div id="portrait"><canvas aria-hidden="true"></canvas><span class="bunny"></span></div>
+      <div id="clothes"></div>
+    </div>
+    <div class="actions"><button class="pill primary" id="dressed">← Baner</button></div>
+  </section>
+</main>
 <main class="screen" id="result" hidden>
   <section class="sheet" aria-live="polite">
     <h2 id="congrats"></h2>
     <div class="stars" id="awards"></div>
     <p id="summary"></p>
+    <p class="carrots" id="pay"><img src="carrot.svg" alt="Gulerødder"> <span></span></p>
     <p id="record"></p>
     <div class="actions">
       <button class="pill primary" id="next">Næste bane →</button>
@@ -724,6 +783,7 @@
 <script src="levels.js"></script>
 <script src="movement.js"></script>
 <script src="gamepad.js"></script>
+<script src="wardrobe.js"></script>
 <script>
   const menu = document.querySelector('#menu');
   const game = document.querySelector('#game');
@@ -791,6 +851,12 @@
       });
     } catch (error) { /* Play without storage. */ }
   }
+  // The purse and the clothes. Someone with levels finished before there was a purse begins with their carrots.
+  const closetKey = 'rabbit-wardrobe-v1-' + rabbitHost.account;
+  let closet;
+  try { closet = JSON.parse(localStorage.getItem(closetKey)); }
+  catch (error) { /* Begin with a new one. */ }
+  closet = openWardrobe(closet,carrotsSoFar(progress));
   let records = progress[styleId];
   let level, mission, elapsed, started, arriving, collected, remainingPoints, powerLeft, recharge;
   const stars = n => '★'.repeat(n) + '☆'.repeat(3-n);
@@ -1547,7 +1613,9 @@
     if (!game.hidden) leaveGame();
     menu.hidden = true;
     result.hidden = true;
+    wardrobe.hidden = true;
     levels.hidden = false;
+    document.querySelector('#dress-up span').textContent = closet.carrots;
     document.querySelector('#level-title').textContent = rabbit + ' · Vælg bane';
     document.querySelector('#ability-info').textContent = rabbit === 'Stormy'
       ? 'Spurt gør dig 50 % hurtigere i ' + duration() + ' sekunder. Find gulerødderne på kortet.'
@@ -1656,6 +1724,9 @@
     let saved = true;
     try { localStorage.setItem(storageKey(styleId),JSON.stringify(records)); }
     catch (error) { saved = false; }
+    closet.carrots += carrotsFor(mission);
+    keepCloset();
+    document.querySelector('#pay span').textContent = '+' + carrotsFor(mission) + ' · Du har ' + closet.carrots + ' til garderoben';
     result.hidden = false;
     const binky = !canvas.hidden && !!world?.binky();
     result.classList.toggle('finale',binky);
@@ -1675,6 +1746,75 @@
     next.hidden = level+1===missions.length;
     (next.hidden ? document.querySelector('#all-levels') : next).focus();
   }
+
+  const wardrobe = document.querySelector('#wardrobe');
+  function keepCloset() {
+    try { localStorage.setItem(closetKey,JSON.stringify(closet)); }
+    catch (error) { /* Kept until the page closes. */ }
+  }
+  const outfit = name => Object.values(closet.worn[name]).map(wearable);
+  function dressRabbits() {
+    for (const name of ['Snefnug','Stormy']) world?.setWear(name === 'Stormy',outfit(name));
+  }
+  // A small drawing of each thing, in the colors the world gives it.
+  const drawings = {
+    party:(a,b) => `<path fill="${a}" d="M24 6 38 37H10z"/><g fill="${b}"><circle cx="24" cy="6" r="4"/><circle cx="20" cy="21" r="2.5"/><circle cx="27" cy="27" r="2.5"/><circle cx="18" cy="32" r="2.5"/></g>`,
+    bobble:(a,b) => `<path fill="${a}" d="M9 30a15 18 0 0 1 30 0z"/><g fill="${b}" stroke="#d9c9a4"><rect x="7" y="27" width="34" height="9" rx="4"/><circle cx="24" cy="9" r="6"/></g>`,
+    straw:(a,b) => `<ellipse fill="${a}" cx="24" cy="30" rx="22" ry="6"/><path fill="${a}" d="M12 29a12 17 0 0 1 24 0z"/><path fill="${b}" d="M12 24h24v5q-12 4-24 0z"/>`,
+    top:(a,b) => `<path fill="${a}" d="M12 5h24l-2 26H14z"/><rect fill="${a}" x="4" y="30" width="40" height="6" rx="3"/><path fill="${b}" d="M13.6 23h20.8l-.5 7H14.1z"/>`,
+    wizard:(a,b) => `<path fill="${a}" d="M27 2 37 31H11z"/><ellipse fill="${a}" cx="24" cy="32" rx="21" ry="5"/><g fill="${b}"><path d="M12.5 27h23l1.5 5H11z"/><circle cx="25" cy="13" r="2"/><circle cx="20" cy="21" r="2"/><circle cx="29" cy="21" r="2"/></g>`,
+  };
+  function hangerPicture({key,kind,colors}) {
+    // A scarf is a loop with one end hanging, each in twelve and six stripes on a dark edge.
+    const loop = (color,more) => `<ellipse cx="24" cy="12" rx="15" ry="6.5" fill="none" stroke="${color}" ${more}/>`;
+    const stripes = n => Array.from({length:n},(_,i) => [colors[i%colors.length],i]);
+    return '<svg viewBox="0 0 48 40" aria-hidden="true">' + (kind === 'hat' ? drawings[key](...colors)
+      : '<rect fill="#263f36" x="27" y="15" width="12" height="25" rx="2"/>'
+        + stripes(6).map(([color,i]) => `<rect fill="${color}" x="28" y="${15+i*4}" width="10" height="4"/>`).join('')
+        + loop('#263f36','stroke-width="10"')
+        + stripes(12).map(([color,i]) => loop(color,`stroke-width="8" pathLength="12" stroke-dasharray="1.03 10.97" stroke-dashoffset="${-i}"`)).join(''))
+      + '</svg>';
+  }
+  function showWardrobe() {
+    levels.hidden = true;
+    wardrobe.hidden = false;
+    document.querySelector('#wardrobe-title').textContent = rabbit + 's garderobe';
+    document.querySelector('#purse span').textContent = closet.carrots;
+    const [picture,bunny] = document.querySelector('#portrait').children;
+    // Without 3D there is only the drawing of the rabbit.
+    picture.hidden = !world;
+    bunny.hidden = !!world;
+    bunny.classList.toggle('stormy',rabbit === 'Stormy');
+    world?.portrait(picture,rabbit === 'Stormy');
+    document.querySelector('#clothes').replaceChildren(...wearables.map(item => {
+      const button = document.createElement('button');
+      const owned = closet.owned.includes(item.key), worn = closet.worn[rabbit][item.kind] === item.key;
+      const missing = owned ? 0 : item.price-closet.carrots;
+      button.value = item.key;
+      button.disabled = missing>0;
+      if (owned) button.setAttribute('aria-pressed',worn);
+      button.innerHTML = hangerPicture(item) + '<span>' + item.name + '</span><small class="carrots">' + (worn ? 'Tag af' : owned ? 'Tag på'
+        : (missing>0 ? '' : 'Køb · ') + item.price + ' <img src="carrot.svg" alt="gulerødder">') + '</small>';
+      button.onclick = () => pickClothes(item.key);
+      return button;
+    }));
+  }
+  // Something new is put on at once.
+  function pickClothes(key) {
+    if (buyWearable(closet,key)) sound.treasure();
+    else sound.drop();
+    toggleWearable(closet,rabbit,key);
+    keepCloset();
+    dressRabbits();
+    showWardrobe();
+    document.querySelector('#clothes [value=' + key + ']').focus({preventScroll:true});
+  }
+  document.querySelector('#dress-up').onclick = () => {
+    showWardrobe();
+    window.scrollTo(0,0);
+    document.querySelector('#dressed').focus({preventScroll:true});
+  };
+  document.querySelector('#dressed').onclick = () => showLevels();
 
   choices.forEach(choice => {
     choice.onclick = () => {
@@ -1738,7 +1878,7 @@
     styleId = style.id;
     missions = levelSets[styleId];
     records = progress[styleId];
-    for (const surface of document.querySelectorAll('#menu, #levels, #result, #game')) surface.dataset.style = style.id;
+    for (const surface of document.querySelectorAll('#menu, #levels, #wardrobe, #result, #game')) surface.dataset.style = style.id;
     adoptStyle(style);
     styleHint = style.hint || '';
     document.querySelector('#dig-hint').textContent = medievalStreets
@@ -1780,6 +1920,9 @@
     if (!game.hidden && !walkable[cell(position)]) position = mission.start || home;
     world = await createWorld(canvas, files);
     world?.setStyle(selected);
+    dressRabbits();
+    // The picture of the rabbit, for someone who was faster than the world.
+    if (!wardrobe.hidden) showWardrobe();
     world?.setNight(!game.hidden && !!mission.night);
     if (world) markDigs();
     if (world && !game.hidden && started) toggle.hidden = false;
