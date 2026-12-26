@@ -70,6 +70,29 @@ def test_a_site_can_bring_its_own_host(page, url):
     assert page.evaluate("[flightAllowed,storageKey('regular')]") == [True, "rabbit-hunt-v1-7"]
 
 
+def test_the_town_has_places_to_find_and_things_to_dig_up(game):
+    game.locator("#styles button[value=manga]").click()
+    game.locator(".choice").first.click()
+    expect(game.locator("#finds hr + span")).to_have_attribute("aria-label", "Ikke fundet endnu")
+    game.locator("#explore").click()
+    goal, toast = game.locator("#goal"), game.locator("#discovery")
+    expect(goal).to_have_text("Fund 0 / 30")
+    # Just inside the reach of the flagpole, and the style has its own name for the school.
+    game.evaluate("[u,v] = places[0].place; position = [u+2.9,v]")
+    expect(toast).to_have_text("Kaninen træner med ninjaerne! 🥷")
+    expect(goal).to_have_text("Fund 1 / 30")
+
+    game.evaluate("position = finds.find(find => find.key === 'chalk').point.slice(); elevation = velocity = 0")
+    for _ in range(3):
+        expect(game.locator("#dig")).to_be_visible()
+        game.evaluate("digReady = 0")
+        game.keyboard.press("g")
+    expect(toast).to_contain_text("Du fandt et stykke farvekridt")
+    expect(goal).to_have_text("Fund 2 / 30")
+    game.locator("#back").click()
+    expect(game.get_by_role("img", name="ninjaskolens flagstang")).to_have_text("🥷")
+
+
 def test_a_faster_time_gives_more_stars_and_an_old_save_gets_its_own(page, url):
     # From before there were three stars: a slow time, a fast one and a round joined late, which left no time.
     old = "[{stars:1,Snefnug:500},{stars:1,Snefnug:500,Stormy:3},{stars:1}]"

@@ -349,10 +349,10 @@ def test_digging_on_exploration(page, url, style):
     load(page)
     page.locator(f"#styles button[value={style}]").click()
     page.get_by_role("button", name="Snefnug").click()
-    expect(page.locator("#finds-count")).to_have_text("Fund 0 / 16")
+    expect(page.locator("#finds-count")).to_have_text("Fund 0 / 30")
     page.get_by_role("button", name="Gå på opdagelse").click()
     goal, toast, dig = page.locator("#goal"), page.locator("#discovery"), page.locator("#dig")
-    expect(goal).to_have_text("Fund 0 / 16")
+    expect(goal).to_have_text("Fund 0 / 30")
     expect(page.locator("#tally")).not_to_be_visible()
     expect(dig).to_be_hidden()
     assert page.evaluate(
@@ -362,12 +362,13 @@ def test_digging_on_exploration(page, url, style):
             const seen = flood();
             const sandy = p => playFloors[cell(p)]>.1 && playFloors[cell(p)]<.26
                 && floors[cell(p)]===playFloors[cell(p)];
-            return sandy(sandbox) && buried.every(find => find.sand ? sandy(find.point)
-                : walkable[cell(find.point)] && seen[cell(find.point)]);
+            return sandy(sandbox) && buried.filter(find => atHome(find.point)).every(find => find.sand
+                ? sandy(find.point) : walkable[cell(find.point)] && seen[cell(find.point)]);
         }"""
     )
+    # Seven at home and five in town.
     mounds = page.locator("#board .mound")
-    expect(mounds).to_have_count(7)
+    expect(mounds).to_have_count(12)
 
     page.evaluate(
         "position = finds[0].point.slice(); elevation = floors[cell(position)]; velocity = 0"
@@ -378,7 +379,7 @@ def test_digging_on_exploration(page, url, style):
     page.evaluate("digReady = 0")
     dig.click()
     expect(toast).to_contain_text("Du fandt en guldmønt")
-    expect(goal).to_have_text("Fund 1 / 16")
+    expect(goal).to_have_text("Fund 1 / 30")
     page.evaluate("digReady = 0")
     dig.click()
     expect(toast).to_contain_text("Kun sand her")
@@ -389,15 +390,15 @@ def test_digging_on_exploration(page, url, style):
         page.evaluate("digReady = 0")
         page.keyboard.press("g")
     expect(toast).to_contain_text("Du fandt et gemt æble")
-    expect(mounds).to_have_count(6)
+    expect(mounds).to_have_count(11)
     expect(dig).to_be_hidden()
     assert page.evaluate("elapsed") == 0
 
     page.reload()
     page.get_by_role("button", name="Stormy").click()
-    expect(page.locator("#finds-count")).to_have_text("Fund 2 / 16")
+    expect(page.locator("#finds-count")).to_have_text("Fund 2 / 30")
     expect(page.get_by_role("img", name="en guldmønt")).to_have_text("🪙")
-    expect(page.locator("#finds .missing")).to_have_count(14)
+    expect(page.locator("#finds .missing")).to_have_count(28)
 
 
 def test_flying_where_the_host_allows_it(page, url):

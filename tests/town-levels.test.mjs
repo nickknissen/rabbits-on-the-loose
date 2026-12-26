@@ -7,8 +7,8 @@ const stages = Object.entries(levelSets).flatMap(([style,list]) =>
 const stopsOf = ({start,points,delivery,goal}) =>
   [start,...points,...(delivery ? [delivery.point] : []),goal?.point || home];
 
-// The open ground under every level, noted down once, as the styles share it.
-const step = 1/3, margin = 12, all = stages.flatMap(stopsOf);
+// The open ground under every level and find, noted down once, as the styles share it.
+const step = 1/3, margin = 40, all = [...stages.flatMap(stopsOf),...townFinds.map(find => find.place || find.point)];
 const left = Math.min(...all.map(p => p[0]))-margin, top = Math.min(...all.map(p => p[1]))-margin;
 const wide = Math.ceil((Math.max(...all.map(p => p[0]))+margin-left)/step);
 const deep = Math.ceil((Math.max(...all.map(p => p[1]))+margin-top)/step);
@@ -69,4 +69,23 @@ for (const stage of stages) test(`every town level can be finished: ${stage.styl
     await arrive(point,true);
     assert.ok(caught(point),`out of reach: ${point}`);
   }
+});
+
+// The rabbit digs standing on a mound, and comes well within reach of a place, walking from the schoolyard.
+test('every find in town can be walked to',() => {
+  const spot = ([u,v]) => Math.round((v-top)/step)*wide+Math.round((u-left)/step);
+  const seen = new Uint8Array(open.length), queue = [spot(stages[0].start)];
+  seen[queue[0]] = 1;
+  for (const i of queue) for (const next of [i+1,i-1,i+wide,i-wide]) {
+    if (seen[next] || !open[next]) continue;
+    seen[next] = 1;
+    queue.push(next);
+  }
+  const stuck = townFinds.filter(({place,point,reach=3}) => {
+    if (point) return !seen[spot(point)];
+    for (let far=0; far<=reach-.5; far+=.5) for (let k=0; k<16; k++)
+      if (seen[spot([place[0]+far*Math.cos(k*Math.PI/8),place[1]+far*Math.sin(k*Math.PI/8)])]) return false;
+    return true;
+  });
+  assert.deepEqual(stuck.map(find => find.key),[]);
 });
