@@ -1,7 +1,7 @@
 """The purse and the wardrobe: earning carrots, buying, wearing and what is saved."""
 
 import pytest
-from conftest import load
+from conftest import load, visit
 from playwright.sync_api import expect
 
 # What hangs on the player's own two rabbits in the 3D world.
@@ -42,7 +42,7 @@ def test_carrots_from_a_level_buy_a_hat_that_is_worn_and_kept(game):
     assert page.evaluate(WORN) == [["hat"], []]
     # A costume is changed under the hat, and the crown makes way for it.
     crown = "world.stage.actors.children.map(body => body.getObjectByName('crest')?.visible).filter(on => on !== undefined)"
-    page.locator("#styles button[value=medieval]").click()
+    visit(page, "medieval")
     assert page.evaluate(WORN) == [["hat"], []]
     assert page.evaluate(crown) == [False, True]
     # The hat is theirs to share, but Stormy has not put it on.

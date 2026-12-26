@@ -65,9 +65,26 @@
     filter: drop-shadow(0 .055em #764525) drop-shadow(0 .06em .06em #57381844);
   }
   h1 span { color: #e5671c; }
-  #styles { display: flex; padding: 4px; gap: 2px; font-size: clamp(14px, 3.8vw, 18px); }
-  #styles button { background: transparent; padding: 0 .65em; min-height: 44px; border-radius: 32px; }
-  #styles button[aria-pressed=true] { background: #16544c; color: white; }
+  /* The worlds, each a picture of itself. */
+  #styles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 12px 0 16px; }
+  #styles button {
+    display: grid;
+    align-content: end;
+    height: 92px;
+    padding: 0;
+    overflow: hidden;
+    background: center / cover;
+    border: 4px solid white;
+    border-radius: 18px;
+    box-shadow: 0 3px #d5dacd;
+    font-size: clamp(12px, 3.4vw, 17px);
+  }
+  #styles button span { padding: 3px 2px; background: #fff9e7eb; line-height: 1.2; }
+  #styles button small { color: #8a5208; font-size: .9em; white-space: nowrap; }
+  #styles button[aria-pressed=true] { border-color: #16544c; }
+  #styles button[aria-pressed=true] span { background: #16544c; color: white; }
+  #styles button[aria-pressed=true] small { color: #ffcf52; }
+  #styles button:active { scale: .97; }
   #world, #board, .choices { filter: var(--rabbit-filter, none); }
   #menu[data-style="medieval"] {
     background: #eabe79 url('garden-medieval.webp') center / cover;
@@ -76,7 +93,7 @@
     background: #eabe79 url('garden-medieval.webp') center / cover fixed;
   }
   #menu[data-style="medieval"] .choices { filter: none; }
-  #menu[data-style="medieval"] .bunny {
+  :is(#menu, #levels)[data-style="medieval"] .bunny {
     background-image: url('lops-medieval.webp');
   }
   #menu[data-style="medieval"] .choice strong {
@@ -88,7 +105,7 @@
   #menu[data-style="manga"] {
     background: #7cc6fb url('garden-manga.webp') center / cover;
   }
-  :is(#menu, #game)[data-style="manga"] .bunny {
+  :is(#menu, #levels, #game)[data-style="manga"] .bunny {
     background-image: url('lops-manga.webp');
   }
   #menu[data-style="manga"] .choice .bunny { filter: drop-shadow(0 0 1px white) drop-shadow(0 6px 0 #1d1a2e33); }
@@ -108,7 +125,6 @@
     background: url('garden-manga.webp') center / cover fixed;
   }
   [data-style="manga"] .sheet { border: 4px solid #1d1a2e; box-shadow: 8px 8px #1d1a2e; }
-  [data-style="manga"] #styles button[aria-pressed=true] { background: #e2402c; }
   #menu[data-style="manga"] .choice strong { background: #2458c8; rotate: -2deg; }
   #menu[data-style="manga"] .choice:last-child strong { background: #d42a3c; rotate: 2deg; }
   #game[data-style="manga"] #discovery {
@@ -159,7 +175,7 @@
   .screen[data-style="moon"] {
     background: #3a2f86 url('garden-moon.webp') center / cover fixed;
   }
-  :is(#menu, #game)[data-style="moon"] .bunny {
+  :is(#menu, #levels, #game)[data-style="moon"] .bunny {
     background-image: url('lops-moon.webp');
   }
   #menu[data-style="moon"] h1 {
@@ -169,7 +185,6 @@
   }
   #menu[data-style="moon"] h1 span { color: #ffd873; }
   [data-style="moon"] :is(.pill, #power.pill) { border: 2px solid #5ef0ff; box-shadow: 0 0 14px #5ef0ff66; }
-  [data-style="moon"] #styles button[aria-pressed=true] { background: #4a3bb0; }
   [data-style="moon"] .sheet { border: 3px solid #5ef0ff; box-shadow: 0 0 34px #5ef0ff66; }
   #menu[data-style="moon"] .choice strong { background: #2458c8; box-shadow: 0 6px #17308a, 0 0 18px #5ef0ff88; }
   #menu[data-style="moon"] .choice:last-child strong { background: #d9481f; box-shadow: 0 6px #8d2a10, 0 0 18px #ff8a2b88; }
@@ -188,7 +203,7 @@
   /* A touch screen keeps :hover on whatever was tapped last. */
   @media (hover: hover) and (pointer: fine) {
     .choice:hover { transform: translateY(-8px) scale(1.05); }
-    #missions button:enabled:hover { border-color: #167c79; }
+    #missions button:not([aria-disabled]):hover { border-color: #167c79; }
   }
   .choice:active { transform: scale(.97); }
   .bunny {
@@ -300,6 +315,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .target img, .moving .bunny { animation: none; }
+    #missions :is(.wiggle, .called, .next .bunny) { animation: none; }
   }
 
   #game { position: relative; }
@@ -344,31 +360,65 @@
   }
   .sheet h2 { font-size: clamp(26px,5vw,36px); }
   .sheet p { margin: 8px 0 14px; font-size: 16px; }
-  #missions { display: grid; gap: 10px; margin-bottom: 18px; }
+  #levels .sheet { width: min(860px, 100%); }
+  .level-head { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; }
+  .level-head #change { justify-self: start; display: flex; align-items: center; gap: 6px; padding-block: 3px; font-size: 26px; }
+  .level-head #dress-up { justify-self: end; }
+  #change .bunny { width: 42px; }
+  /* Every level at once, each a picture of what there is to do in it. */
+  #missions { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px 10px; }
   #missions button {
+    position: relative;
     display: grid;
-    grid-template-columns: 38px 1fr auto;
-    gap: 9px;
+    grid-template-rows: auto 1fr auto;
+    justify-items: center;
     align-items: center;
-    padding: 12px;
-    text-align: left;
+    gap: 3px;
+    min-height: 138px;
+    padding: 10px 4px 8px;
     background: white;
-    border: 2px solid #d5dacd;
-    border-radius: 18px;
-    box-shadow: 0 3px #d5dacd;
+    border: 3px solid #d5dacd;
+    border-radius: 20px;
+    box-shadow: 0 4px #d5dacd;
+    font-size: 16px;
+    line-height: 1.15;
+    hyphens: auto;
+    hyphenate-limit-chars: 10 5 5;
+    overflow-wrap: break-word;
   }
+  #missions button > * { max-width: 100%; }
   #missions button:focus-visible { border-color: #167c79; }
-  #missions button:enabled:active, .sheet .pill:active { scale: .97; }
-  #missions button:disabled { background: #eeede2; color: #66695e; cursor: default; }
+  #missions button:not([aria-disabled]):active, .sheet .pill:active { scale: .97; }
   #missions b {
+    position: absolute;
+    top: -8px;
+    left: -6px;
+    min-width: 30px;
+    padding: 4px 6px;
+    border-radius: 15px;
     background: #197874;
     color: white;
-    text-align: center;
-    padding: 6px;
-    border-radius: 50%;
+    font-size: 17px;
   }
-  #missions :disabled b { background: #878b7d; }
-  #missions small { display: block; font: 700 14px/1.3 Nunito,sans-serif; margin-top: 3px; }
+  #missions .kind { height: 44px; font-size: 36px; line-height: 44px; }
+  #missions .kind img { width: 40px; }
+  #missions .stars { font-size: 20px; line-height: 1.2; }
+  #missions small { font: 800 13px/1.2 Nunito, sans-serif; }
+  #missions [aria-disabled] { background: #e9e8dc; color: #66695e; box-shadow: none; cursor: default; }
+  #missions [aria-disabled] b { background: #878b7d; }
+  #missions [aria-disabled] .kind { filter: grayscale(1); opacity: .5; }
+  #missions .lock { font-size: 20px; line-height: 1.2; }
+  /* The one to play now: the rabbit sits on it. */
+  #missions .next { background: #fff1b8; border-color: #ffb117; box-shadow: 0 4px #d98a0a, 0 0 0 5px #ffcf5280; }
+  #missions .next .bunny { position: absolute; top: -20px; right: -8px; width: 58px; animation: hop 1.2s ease-in-out infinite; }
+  #missions .next .kind { translate: -10px 0; }
+  #missions .go { padding: 5px 14px; border-radius: 20px; background: #167c79; color: white; font-size: 17px; white-space: nowrap; }
+  #missions .wiggle { animation: wiggle .4s; }
+  #missions .called { animation: pop .4s .25s; }
+  @keyframes wiggle { 20%, 60% { translate: -6px 0; } 40%, 80% { translate: 6px 0; } }
+  .unseen-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #more { margin: 14px 0; }
+  #more summary { padding: 8px; cursor: pointer; }
   .stars { color: #ffb117; text-shadow: 0 2px #a9620c; letter-spacing: 1px; white-space: nowrap; }
   #progress { padding: 9px; background: #e2efe2; border-radius: 14px; color: #225946; }
   #awards { font-size: 52px; }
@@ -378,8 +428,6 @@
   #result.finale:not([hidden]) ~ #game { display: block !important; position: fixed; inset: 0; }
   #result.finale ~ #game > :not(#world) { visibility: hidden; }
   @keyframes arrive { from { opacity: 0; translate: 0 40px; pointer-events: none; } }
-  .status { display: flex; align-items: center; gap: 10px; margin: 8px 0 14px; }
-  .status #progress { flex: 1; margin: 0; }
   .carrots { white-space: nowrap; }
   .carrots img { width: 22px; vertical-align: middle; }
   #purse { display: inline-block; }
@@ -440,8 +488,6 @@
     #game.playing header { gap: 3px; }
     #game.playing #goal { padding: 5px 8px; font-size: 13px; }
     header .pill { white-space: nowrap; padding: 7px; }
-    #missions button { padding: 9px; gap: 6px; grid-template-columns: 33px 1fr auto; font-size: 16px; }
-    #missions small { font-size: 13px; }
   }
   @media(max-height:500px) {
     #game:not(.playing) header { margin-bottom: 21px; }
@@ -497,7 +543,7 @@
     font: 700 11px Nunito, sans-serif;
     white-space: nowrap;
   }
-  #collection { margin-top: 14px; padding: 9px; background: #f3ead2; border-radius: 14px; }
+  #collection { margin-top: 18px; padding: 12px 9px; background: #f3ead2; border-radius: 14px; }
   #finds { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 6px; font-size: 22px; }
   #finds span { display: grid; place-items: center; width: 34px; aspect-ratio: 1; background: white; border-radius: 50%; }
   #finds .missing { color: #a9a593; background: #e6dfc8; font-size: 18px; }
@@ -638,23 +684,28 @@
     .choice strong { font-size: 18px; }
     .choice small { font-size: 12px; margin-top: 9px; }
     .choice .bunny { max-width: min(35vh, calc(100vh - 236px)); }
-    #styles { font-size: 14px; padding: 2px; }
-    #styles button { min-height: 38px; }
+    #styles { margin: 6px 0 12px; }
+    #styles button { height: 58px; font-size: 13px; }
+    #styles button span { display: flex; justify-content: center; gap: 6px; padding: 1px; }
     .screen { padding: 8px; }
     .sheet { width: min(96vw, 780px); padding: 12px; }
     .sheet h2 { font-size: 22px; }
     .sheet p { margin: 4px 0 6px; font-size: 14px; }
-    #missions { grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
-    #missions button { padding: 5px; font-size: 14px; }
-    #missions small { font-size: 12px; }
+    #levels .sheet { width: 100%; }
+    #change .bunny { width: 34px; }
+    #missions { gap: 11px 8px; }
+    #missions button { min-height: 104px; padding: 4px 3px; gap: 1px; font-size: 13px; }
+    #missions .kind { height: 32px; font-size: 25px; line-height: 32px; }
+    #missions .kind img { width: 28px; }
+    #missions .go { padding: 3px 12px; font-size: 14px; }
+    #missions .next .bunny { width: 44px; top: -14px; }
+    #missions small { font-size: 11px; }
     .sheet > small { font-size: 12px; }
     .actions { margin: 6px 0 0; }
     #collection { margin-top: 6px; padding: 5px; font-size: 14px; }
     #finds { margin-top: 3px; font-size: 16px; }
     #finds span { width: 25px; }
     #finds .missing { font-size: 14px; }
-    .status { margin: 4px 0 8px; }
-    .status #progress { padding: 5px; }
     #outfit { grid-template-columns: auto 1fr; margin: 8px 0; }
     #clothes button { padding: 2px 4px; }
   }
@@ -693,6 +744,12 @@
     #game:not(.playing) #map-toggle { width: auto; }
     .peer small { font-size: 13px; }
   }
+  @media (max-width: 600px) and (orientation: portrait) {
+    #missions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    #missions button { min-height: 122px; font-size: 15px; }
+    #styles { gap: 5px; }
+    #styles button { height: 78px; border-width: 3px; font-size: clamp(10px, 3.1vw, 17px); }
+  }
   #flight {
     position: absolute; z-index: 2; top: calc(var(--top,12px) + 56px);
     left: 50%; transform: translateX(-50%); align-items: center; gap: 8px;
@@ -714,30 +771,32 @@
   <a id="exit" hidden></a>
   <h1>Kaniner <span>på fri fod</span></h1>
   <p class="pill" id="prompt" aria-live="polite">Vælg din kanin</p>
-  <div id="styles" class="pill" role="group" aria-label="Spillestil" hidden></div>
   <div class="choices">
-    <button class="choice" aria-label="Snefnug"><span class="bunny"></span><strong>Snefnug</strong><small>Vejviser · følg pilen<br>Graver hurtigt</small></button>
-    <button class="choice" aria-label="Stormy"><span class="bunny stormy"></span><strong>Stormy</strong><small>Spurt · hop 50 % hurtigere<br>Hopper langt</small></button>
+    <button class="choice" aria-label="Snefnug"><span class="bunny"></span><strong>Snefnug</strong><small>🧭 Viser vej<br>⛏️ Graver hurtigt</small></button>
+    <button class="choice" aria-label="Stormy"><span class="bunny stormy"></span><strong>Stormy</strong><small>⚡ Løber hurtigt<br>☁️ Hopper langt</small></button>
   </div>
 </main>
 <main class="screen" id="levels" hidden>
   <section class="sheet">
-    <h2 id="level-title"></h2>
-    <p id="ability-info"></p>
-    <div class="status">
-      <p id="progress"></p>
-      <button class="pill carrots" id="dress-up">Garderobe · <img src="carrot.svg" alt="Gulerødder"> <span></span></button>
+    <div class="level-head">
+      <button class="pill" id="change" aria-label="Skift kanin">← <i class="bunny"></i></button>
+      <h2>Vælg bane</h2>
+      <button class="pill carrots" id="dress-up">Tøj <img src="carrot.svg" alt="Gulerødder"> <span></span></button>
     </div>
+    <div id="styles" role="group" aria-label="Vælg verden" hidden></div>
     <div id="missions"></div>
-    <small>Kom i mål med alle gulerødderne for at få en stjerne. Vær hurtig, og få to eller tre.</small>
-    <div class="actions">
-      <button class="pill" id="change">← Skift kanin</button>
-      <button class="pill primary" id="explore">Gå på opdagelse</button>
-    </div>
     <div id="collection">
-      <strong id="finds-count"></strong> · <span id="dig-hint">Grav i sandkassen, og led efter jordbunker. Der er også fund i byen.</span>
+      <button class="pill primary" id="explore">🔍 Gå på opdagelse</button>
+      <p id="finds-count"></p>
       <div id="finds"></div>
     </div>
+    <details id="more">
+      <summary>Hjælp</summary>
+      <p id="ability-info"></p>
+      <p>Kom i mål med alle gulerødderne for at få en stjerne. Vær hurtig, og få to eller tre.</p>
+      <p id="dig-hint">Grav i sandkassen, og led efter jordbunker. Der er også fund i byen.</p>
+      <p id="progress"></p>
+    </details>
     <small>Byen bygger på data fra Klimadatastyrelsen, GeoDanmark og BBR, bearbejdet til spillet (<a href="https://creativecommons.org/licenses/by/4.0/deed.da" target="_blank" rel="noopener">CC BY 4.0</a>).</small>
   </section>
 </main>
@@ -916,7 +975,11 @@
   const rating = (stage, record) => !record?.stars ? 0
     : stage.race ? record.won || 1
     : Math.max(1,...['Snefnug','Stormy'].filter(name => record[name]).map(name => starsFor(stage,home,record[name])));
-  const starCount = () => missions.reduce((sum,stage,i) => sum+rating(stage,records[i]),0);
+  const starCount = (id = styleId) => levelSets[id].reduce((sum,stage,i) => sum+rating(stage,progress[id][i]),0);
+  // The picture of a level: what there is to do in it.
+  const levelIcon = stage => stage.race ? '🏁' : stage.hides ? '🙈' : stage.night ? '🌙' : stage.buried ? '⛏️'
+    : stage.chasers ? chaserKind.icon || '🐾' : stage.trail ? '👣' : stage.capacity ? '🧺' : stage.delivery ? '🎁'
+    : '<img src="carrot.svg" alt="">';
   // What the next star of a level takes, for a rabbit with one or two.
   const nextStar = (stage, earned) => '★'.repeat(earned+1) + (stage.race
     ? ' for at vinde på ' + Object.values(race.rivals).find(({stars}) => stars === earned+1).label.toLowerCase()
@@ -1782,7 +1845,9 @@
     wardrobe.hidden = true;
     levels.hidden = false;
     document.querySelector('#dress-up span').textContent = closet.carrots;
-    document.querySelector('#level-title').textContent = rabbit + ' · Vælg bane';
+    document.querySelector('#change .bunny').classList.toggle('stormy',rabbit === 'Stormy');
+    for (const button of document.querySelectorAll('#styles button'))
+      button.querySelector('small').textContent = '★ ' + starCount(button.value);
     document.querySelector('#ability-info').textContent = rabbit === 'Stormy'
       ? 'Spurt gør dig 50 % hurtigere i ' + duration() + ' sekunder. Find gulerødderne på kortet.'
         + ' Stormy hopper længere end Snefnug.'
@@ -1807,21 +1872,39 @@
     }));
     const list = document.querySelector('#missions');
     list.replaceChildren();
+    // The first level without a star is never locked.
+    const recommended = missions.findIndex((stage,i) => !records[i]?.stars);
     missions.forEach((stage,i) => {
       const button = document.createElement('button');
       const record = records[i];
       const best = record?.[rabbit], earned = rating(stage,record);
-      button.disabled = i>0 && !stage.open && !records[i-1]?.stars;
-      const hint = button.disabled ? 'Klar bane ' + i + ' først' : stage.task;
-      button.innerHTML = '<b>' + (i+1) + '</b><span>' + stage.name + '<small>' + hint + '</small>'
-        + (best ? '<small>Bedste ' + seconds(best) + '</small>' : '')
-        + (earned && earned<3 ? '<small>' + nextStar(stage,earned) + '</small>' : '')
-        + '</span><span class="stars">' + stars(earned) + '</span>';
-      button.onclick = () => stage.race ? chooseRival(i) : startMission(i);
+      const locked = i>0 && !stage.open && !records[i-1]?.stars, next = i === recommended;
+      const hint = locked ? 'Klar bane ' + i + ' først' : stage.task;
+      button.title = hint + (earned && earned<3 ? ' ' + nextStar(stage,earned) : '');
+      button.innerHTML = '<b>' + (i+1) + '</b><span class="kind" aria-hidden="true">' + levelIcon(stage) + '</span><span>'
+        + stage.name + '<span class="unseen-text">. ' + hint + '</span></span>'
+        + (locked ? '<span class="lock" aria-hidden="true">🔒</span>' : next ? '<span class="go">▶ Spil</span>'
+          : '<span class="stars">' + stars(earned) + '</span>')
+        + (best ? '<small>⏱ <span class="unseen-text">Bedste </span>' + seconds(best) + '</small>' : '')
+        + (next ? '<i class="bunny' + (rabbit === 'Stormy' ? ' stormy' : '') + '"></i>' : '');
+      button.classList.toggle('next',next);
+      // A locked level can still be tapped: it shakes its head and shows which one to play.
+      if (locked) button.setAttribute('aria-disabled',true);
+      button.onclick = () => locked ? showNext(button) : stage.race ? chooseRival(i) : startMission(i);
       list.append(button);
     });
-    const recommended = missions.findIndex((stage,i) => !records[i]?.stars);
     list.children[Math.max(0,recommended)].focus({preventScroll:true});
+  }
+  function showNext(locked) {
+    const next = document.querySelector('#missions .next');
+    for (const [button,move] of [[locked,'wiggle'],[next,'called']]) {
+      button.classList.remove(move);
+      void button.offsetWidth;
+      button.classList.add(move);
+    }
+    sound.drop();
+    next.focus({preventScroll:true});
+    next.scrollIntoView({block:'nearest'});
   }
 
   function startMission(index, stage = missions[index]) {
@@ -2068,13 +2151,16 @@
     document.documentElement.style.setProperty('--rabbit-filter',style.filter);
     for (const button of picker.children) button.setAttribute('aria-pressed',button.value === style.id);
     world?.setStyle(style);
+    if (!levels.hidden) showLevels();
   }
   for (const style of styles) {
     const button = document.createElement('button');
     button.value = style.id;
-    button.textContent = style.label;
+    button.style.backgroundImage = 'url(world-' + style.id + '.webp)';
+    button.innerHTML = '<span>' + style.label + ' <small></small></span>';
     button.onclick = () => {
       selectStyle(style);
+      button.focus({preventScroll:true});
       try { localStorage.setItem(styleKey,style.id); } catch {}
     };
     picker.append(button);

@@ -18,6 +18,8 @@ Then open http://localhost:8000.
 
 - `game/index.html` is the page and the game loop. `levels.js` and `movement.js` are plain scripts whose names it
   uses directly; `world.js` and the rest are modules that draw.
+- The menus are for children who are only learning to read: one question on each screen, and a picture beside every
+  word. A world's picture is `world-<style>.webp`, and `levelIcon` in `index.html` picks a level's from its kind.
 - A level with `chasers` in `levels.js` has an animal that dozes at its post and runs after a rabbit it sees. Its
   rules are in `movement.js`, and its name and look for each style are in `styles.js`.
 - `levels.js` has more kinds of level in `kindLevels`: `buried` carrots that are dug up, `night`, and `hides` where

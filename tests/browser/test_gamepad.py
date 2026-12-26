@@ -120,14 +120,15 @@ def test_menus_from_start_to_a_level_and_back(shared_game, plug):
     assert page.evaluate(focused) == "Snefnug"
     expect(page.locator("body > .pad-hint")).to_contain_text("Vælg")
     assert page.evaluate("getComputedStyle(document.activeElement).outlineWidth") == "5px"
+    page.evaluate("press(0)")
+    expect(page.locator("#levels")).to_be_visible()
+    # The worlds are above the levels.
     page.evaluate("press(12)")
     page.evaluate("press(15)")
     page.evaluate("press(0)")
     assert page.evaluate("styleId") != "regular"
     page.evaluate("press(13)")
-    assert page.evaluate("document.activeElement.matches('.choice')")
-    page.evaluate("press(0)")
-    expect(page.locator("#levels")).to_be_visible()
+    assert page.evaluate("document.activeElement.parentElement.id") == "missions"
     # Select is the way back wherever a button points back.
     page.evaluate("press(8)")
     expect(page.locator("#menu")).to_be_visible()
