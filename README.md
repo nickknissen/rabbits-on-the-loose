@@ -22,6 +22,8 @@ Then open http://localhost:8000.
   rules are at the end of `movement.js`, and its name and look for each style are in `styles.js`.
 - `levels.js` has more kinds of level in `kindLevels`: `buried` carrots that are dug up, `night`, and `hides` where
   the other rabbit is found. The best run of every level comes back as a see-through rabbit to race.
+- The two rabbits differ by their power and by `gifts` in `movement.js`: Snefnug digs with fewer scoops and Stormy
+  hops further.
 - `game/sound.js` makes every sound in the browser as it is needed, with a voice for each style. There are no sound
   files.
 - `game/town/` is the town, in pieces of 48 metres that are fetched as the rabbit comes near. Distances are in

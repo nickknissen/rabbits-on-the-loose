@@ -83,7 +83,7 @@ def test_the_town_has_places_to_find_and_things_to_dig_up(game):
     expect(goal).to_have_text("Fund 1 / 30")
 
     game.evaluate("position = finds.find(find => find.key === 'chalk').point.slice(); elevation = velocity = 0")
-    for _ in range(3):
+    for _ in range(2):
         expect(game.locator("#dig")).to_be_visible()
         game.evaluate("digReady = 0")
         game.keyboard.press("g")
@@ -174,17 +174,32 @@ def test_a_buried_carrot_is_dug_up(game):
     mounds = page.evaluate(MARKS % "dig-mound")
     assert mounds >= 5
 
-    # Standing on the mound takes nothing. Three scoops do.
+    # Standing on the mound takes nothing. Two scoops do, for Snefnug.
     page.evaluate(f"started = true; {NEXT_CARROT}")
     expect(page.locator("#dig")).to_be_visible()
     assert page.evaluate("collected") == 0
     holes = page.evaluate(MARKS % "dig-hole")
-    for _ in range(3):
-        page.evaluate("digReady = 0; scoop()")
+    page.evaluate("digReady = 0; scoop()")
+    assert page.evaluate("collected") == 0
+    page.evaluate("digReady = 0; scoop()")
     expect(page.locator("#count")).to_have_text("1 / 5")
     expect(page.locator(".target.buried")).to_have_count(4)
     assert page.evaluate(MARKS % "dig-mound") == mounds - 1
     assert page.evaluate(MARKS % "dig-hole") == holes + 1
+
+    # Stormy needs a third, and waits longer between them.
+    page.evaluate(f"rabbit = 'Stormy'; {NEXT_CARROT}")
+    expect(page.locator("#dig")).to_be_visible()
+    for _ in range(2):
+        page.evaluate("digReady = 0; scoop()")
+    assert page.evaluate("collected") == 1
+    assert page.evaluate("digReady - performance.now()") > 400
+    page.evaluate("digReady = 0; scoop()")
+    expect(page.locator("#count")).to_have_text("2 / 5")
+    page.evaluate(f"rabbit = 'Snefnug'; {NEXT_CARROT}")
+    expect(page.locator("#dig")).to_be_visible()
+    page.evaluate("digReady = 0; scoop()")
+    assert 0 < page.evaluate("digReady - performance.now()") < 400
 
 
 def test_a_night_level_is_dark_until_the_next_level(game):

@@ -374,10 +374,8 @@ def test_digging_on_exploration(page, url, style):
     page.evaluate(
         "position = finds[0].point.slice(); elevation = floors[cell(position)]; velocity = 0"
     )
+    # Snefnug digs with a scoop fewer than Stormy: one in the sand and two in a mound.
     expect(dig).to_be_visible()
-    dig.click()
-    expect(toast).to_contain_text("Der er noget hernede")
-    page.evaluate("digReady = 0")
     dig.click()
     expect(toast).to_contain_text("Du fandt en guldmønt")
     expect(goal).to_have_text("Fund 1 / 30")
@@ -386,7 +384,7 @@ def test_digging_on_exploration(page, url, style):
     expect(toast).to_contain_text("Kun sand her")
 
     page.evaluate("position = finds[3].point.slice(); elevation = velocity = 0")
-    for _ in range(3):
+    for _ in range(2):
         expect(dig).to_be_visible()
         page.evaluate("digReady = 0")
         page.keyboard.press("g")

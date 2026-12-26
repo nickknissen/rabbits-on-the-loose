@@ -628,8 +628,8 @@
   <p class="pill" id="prompt" aria-live="polite">Vælg din kanin</p>
   <div id="styles" class="pill" role="group" aria-label="Spillestil" hidden></div>
   <div class="choices">
-    <button class="choice" aria-label="Snefnug"><span class="bunny"></span><strong>Snefnug</strong><small>Vejviser · følg pilen</small></button>
-    <button class="choice" aria-label="Stormy"><span class="bunny stormy"></span><strong>Stormy</strong><small>Spurt · hop 50 % hurtigere</small></button>
+    <button class="choice" aria-label="Snefnug"><span class="bunny"></span><strong>Snefnug</strong><small>Vejviser · følg pilen<br>Graver hurtigt</small></button>
+    <button class="choice" aria-label="Stormy"><span class="bunny stormy"></span><strong>Stormy</strong><small>Spurt · hop 50 % hurtigere<br>Hopper langt</small></button>
   </div>
 </main>
 <main class="screen" id="levels" hidden>
@@ -1011,7 +1011,7 @@
   function scoop() {
     const site = digSite(), now = performance.now();
     if (game.hidden || !site || now<digReady) return;
-    digReady = now+500;
+    digReady = now+1000*(gifts[rabbit]?.pause || .5);
     started = true;
     world?.scatter(position,terrainAt(...position)+elevation,site.sand);
     sound.dig(site.sand);
@@ -1020,7 +1020,7 @@
     if (carrot) {
       const key = 'carrot ' + mission.points.indexOf(carrot.point);
       scoops.set(key,(scoops.get(key) || 0)+1);
-      if (scoops.get(key)<3) return announce('Der er noget hernede! Grav videre …');
+      if (scoops.get(key)<scoopsFor(rabbit)) return announce('Der er noget hernede! Grav videre …');
       if (walkable[cell(position)]) refuge = position;
       return take(carrot.point);
     }
@@ -1029,7 +1029,7 @@
         ? 'Kun sand her. Prøv et andet sted!' : medievalStreets ? 'Alle skatte er gravet op!' : 'Sandkassen er tømt for skatte.');
     }
     scoops.set(find.key,(scoops.get(find.key) || 0)+1);
-    if (scoops.get(find.key) < (find.sand ? 2 : 3)) return announce('Der er noget hernede! Grav videre …');
+    if (scoops.get(find.key) < scoopsFor(rabbit,find.sand)) return announce('Der er noget hernede! Grav videre …');
     keep(find.key);
     announce('Du fandt ' + find.label + '! ' + find.icon,0xffdc54);
     sound.treasure();
@@ -1469,9 +1469,8 @@
     const back = held.has('KeyS') || held.has('ArrowDown');
     const forward = held.has('KeyW') || held.has('ArrowUp');
     let dx = stickX + right - left, dy = stickY + back - forward;
-    const pace = indoors ? 2.6 : 5.5;
     const throttle = steering ? Math.hypot(stickX,stickY) : !canvas.hidden && manual && dy>0 ? .6 : 1;
-    const speed = dt * pace * throttle * (rabbit === 'Stormy' && powerLeft>0 ? 1.5 : 1) * (leaping ? 1.35 : 1);
+    const speed = dt * throttle * paceOf(rabbit,{indoors, spurt:rabbit === 'Stormy' && powerLeft>0});
     lastTime = now;
     if (canvas.hidden) dx += turn;
     else [dx,dy] = world.direction(dx,dy,turn,dt,manual);
@@ -1543,7 +1542,8 @@
     document.querySelector('#level-title').textContent = rabbit + ' · Vælg bane';
     document.querySelector('#ability-info').textContent = rabbit === 'Stormy'
       ? 'Spurt gør dig 50 % hurtigere i ' + duration() + ' sekunder. Find gulerødderne på kortet.'
-      : 'Vejviser peger mod det nærmeste mål i ' + duration() + ' sekunder.';
+        + ' Stormy hopper længere end Snefnug.'
+      : 'Vejviser peger mod det nærmeste mål i ' + duration() + ' sekunder. Snefnug graver hurtigere end Stormy.';
     if (touchLayout.matches) {
       document.querySelector('#ability-info').textContent += ' Styr med venstre tommel, og kig rundt med højre.'
         + (flightAllowed ? ' Tryk to gange på Hop for at flyve.' : '');

@@ -324,6 +324,17 @@ function moveRabbit(dx,dy,speed,dt,autoJump=false) {
   }
 }
 
+// What sets the two rabbits apart, beside the power each has in index.html.
+// Snefnug digs: a scoop fewer for everything under the ground, and less of a pause between scoops, in seconds.
+// Stormy hops: faster through the air, so a hop reaches a quarter further. The trampoline's leap is the same for both.
+const gifts = {Snefnug:{scoops:-1, pause:.35}, Stormy:{air:1.25}};
+const scoopsFor = (name, sand) => (sand ? 2 : 3)+(gifts[name]?.scoops || 0);
+// How fast a rabbit moves, in units a second. `spurt` is Stormy's power.
+function paceOf(name, {indoors, spurt}) {
+  const hopping = !leaping && (velocity || elevation>floorAt(position));
+  return (indoors ? 2.6 : 5.5)*(spurt ? 1.5 : 1)*(leaping ? 1.35 : 1)*(hopping && gifts[name]?.air || 1);
+}
+
 // A chaser of a level in levels.js: an animal that dozes at its post and runs after a rabbit it sees.
 // Distances are in the game's units, speeds in units a second and times in seconds. The rabbit runs 5.5.
 const chase = {sight:8, leash:18, speed:4.8, stroll:2.6, rest:2.5, wind:10, reach:.55, height:.6};

@@ -47,6 +47,30 @@ test('gravity is low on the moon',() => {
   assert.deepEqual(hops('regular'),regular);
 });
 
+test('Stormy hops further and Snefnug digs with fewer scoops',() => {
+  useStyle('regular');
+  // Along the lawn south of the cage, where nothing is in the way of either.
+  const far = name => {
+    stand([55,76]);
+    takeOff();
+    for (let frames=0; inTheAir() && frames<300; frames++) moveRabbit(1,0,paceOf(name,{})/60,1/60);
+    return position[0]-55;
+  };
+  const snefnug = far('Snefnug'), stormy = far('Stormy');
+  assert.ok(Math.abs(snefnug-4.4)<.15,`${snefnug}`);
+  assert.ok(Math.abs(stormy/snefnug-1.25)<.02,`${stormy}`);
+  // On the ground, indoors and off the trampoline they are as fast as each other.
+  stand([55,76]);
+  for (const how of [{},{indoors:true},{spurt:true}]) assert.equal(paceOf('Stormy',how),paceOf('Snefnug',how));
+  assert.deepEqual([paceOf('Stormy',{}),paceOf('Stormy',{indoors:true}),paceOf('Stormy',{spurt:true})],[5.5,2.6,8.25]);
+  leaping = true;
+  velocity = 5;
+  assert.equal(paceOf('Stormy',{}),paceOf('Snefnug',{}));
+  stand(home.slice());
+
+  assert.deepEqual([scoopsFor('Snefnug'),scoopsFor('Stormy'),scoopsFor('Snefnug',true),scoopsFor('Stormy',true)],[2,3,1,2]);
+});
+
 test('the shortest way through a level follows its rules',() => {
   const cage = [0,0], points = [[10,0],[5,0],[20,0]];
   assert.equal(routeLength({points},cage),40);
