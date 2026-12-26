@@ -1314,6 +1314,8 @@
   }
   function keepGhost() {
     if (mission.hides || (ghost && ghost.time<=elapsed)) return;
+    // It ends where the run did.
+    trace.push([position[0],position[1],elevation].map(value => Math.round(value*100)/100));
     try { localStorage.setItem(ghostKey(),JSON.stringify({time:elapsed,trace})); }
     catch (error) { /* The run is remembered by its time alone. */ }
   }
