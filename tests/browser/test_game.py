@@ -47,6 +47,16 @@ def test_the_game_alone_has_no_exit_party_or_flight(game):
     assert game.evaluate("[flightAllowed,!!party]") == [False, False]
 
 
+def test_the_next_level_has_its_buttons(game):
+    game.locator(".choice").first.click()
+    game.locator("#missions button").first.click()
+    game.evaluate("elapsed = 20; finishMission()")
+    expect(game.locator("#result")).to_have_class("screen finale")
+    game.locator("#next").click()
+    for part in ("#back", "#goal", "#tally", "#power"):
+        expect(game.locator(part)).to_be_visible()
+
+
 HOST = """
 globalThis.rabbitHost = {
     account:'7',
@@ -65,6 +75,7 @@ def test_a_site_can_bring_its_own_host(page, url):
     page.goto(url)
     load(page)
     expect(page.locator("#exit")).to_have_text("Alle programmer")
+    expect(page.locator("#version")).to_have_text(re.compile(r"^Version \d+\.\d+$"))
     page.locator(".choice").first.click()
     page.locator("#missions button").first.click()
     page.wait_for_function("globalThis.shared?.style === 'regular'")
