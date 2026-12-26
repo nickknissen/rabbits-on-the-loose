@@ -436,6 +436,9 @@ def test_a_race_is_won_and_the_stars_stay(game):
     expect(page.locator("#congrats")).to_have_text("Snefnug vandt 5–0!")
     expect(page.locator("#awards")).to_have_text("★★★")
     expect(page.locator("#next")).to_be_hidden()
+    # A won race pays the five carrots it took.
+    expect(page.locator("#pay")).to_have_text("+5 · Du har 5 til garderoben")
+    assert page.evaluate("closet.carrots") == 5
 
     # An easier rival afterwards gives its own star, and takes none away.
     page.locator("#race-again").click()
@@ -473,6 +476,8 @@ def test_a_race_is_lost_to_the_other_rabbit(game):
     expect(page.locator("#congrats")).to_have_text("Stormy vandt 5–0", timeout=60000)
     expect(page.locator("#awards")).to_have_text("")
     expect(page.locator("#record")).to_contain_text("Prøv igen")
+    expect(page.locator("#pay")).to_be_hidden()
+    assert page.evaluate("closet.carrots") == 0
     assert page.evaluate("[records[level],localStorage.getItem(storageKey('regular'))]") == [None, None]
 
     # Trying again meets the same rival.

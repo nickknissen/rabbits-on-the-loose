@@ -7,6 +7,8 @@ const copy = closet => JSON.parse(JSON.stringify(closet));
 test('every finished level pays its carrots',() => {
   assert.equal(carrotsFor({points:[[1,1],[2,2],[3,3]]}),3);
   assert.equal(carrotsFor({points:[],hides:[[1,1],[2,2]]}),3);
+  // A race is won with more than half of its carrots.
+  assert.equal(carrotsFor(levelSets.regular.at(-1)),5);
   for (const stage of Object.values(levelSets).flat()) assert.ok(carrotsFor(stage)>0,stage.name);
 });
 
