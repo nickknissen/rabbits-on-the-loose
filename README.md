@@ -18,6 +18,8 @@ Then open http://localhost:8000.
 
 - `game/index.html` is the page and the game loop. `levels.js` and `movement.js` are plain scripts whose names it
   uses directly; `world.js` and the rest are modules that draw.
+- A level with `chasers` in `levels.js` has an animal that dozes at its post and runs after a rabbit it sees. Its
+  rules are at the end of `movement.js`, and its name and look for each style are in `styles.js`.
 - `game/sound.js` makes every sound in the browser as it is needed, with a voice for each style. There are no sound
   files.
 - `game/town/` is the town, in pieces of 48 metres that are fetched as the rabbit comes near. Distances are in

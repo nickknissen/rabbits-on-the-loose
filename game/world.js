@@ -283,6 +283,40 @@ function lop(scene, dark) {
   return body;
 }
 
+// A chaser of movement.js by its look in styles.js, about twice the size of a rabbit. It faces +z, as the rabbits do.
+function prowler(scene, {fur, patch, eye=0x2a2418, ears, tail, robot}) {
+  const body = new T.Group();
+  body.name = 'chaser';
+  scene.add(body);
+  const oval = (color, position, size) => mesh(body,sphere,color,position,size);
+  if (robot) {
+    mesh(body,cylinder,fur,[0,.45,0],[3,.5,3]);
+    oval(patch,[0,.7,0],[2.2,1.3,2.2]);
+    mesh(body,cylinder,0x30324a,[0,1.7,-.5],[.08,1.2,.08]);
+    oval(eye,[0,2.35,-.5],[.3,.3,.3]);
+    oval(eye,[0,.75,1.05],[.7,.4,.3]);
+  } else {
+    oval(fur,[0,1.25,-.2],[1.5,1.4,2.9]);
+    oval(patch,[0,.95,.3],[1.1,.9,1.7]);
+    oval(fur,[0,1.95,1.45],[1.35,1.25,1.3]);
+    oval(patch,[0,1.75,2],[.75,.6,.6]);
+    oval(0x2a2025,[0,1.85,2.3],[.22,.16,.14]);
+    for (const side of [-1,1]) {
+      oval(eye,[side*.34,2.12,1.98],[.22,.26,.14]);
+      const ear = ears === 'floppy' ? oval(patch,[side*.66,1.95,1.4],[.34,.95,.62])
+        : mesh(body,cone,fur,[side*.42,2.72,1.4],[.5,.75,.36]);
+      ear.rotation.z = ears === 'floppy' ? side*.25 : -side*.2;
+      for (const z of [-1.2,.85]) mesh(body,cylinder,fur,[side*.45,.4,z],[.36,.8,.36]);
+    }
+    const bushy = tail === 'bushy';
+    const end = oval(bushy ? fur : patch,[0,bushy ? 1.7 : 2,bushy ? -2.2 : -1.8],bushy ? [.8,.8,1.9] : [.26,1.6,.26]);
+    end.rotation.x = bushy ? .5 : -.35;
+    if (bushy) oval(0xfff6eb,[0,2.2,-3],[.55,.55,.7]);
+  }
+  body.scale.setScalar(.2);
+  return body;
+}
+
 function prize(scene, returning) {
   const group = new T.Group();
   scene.add(group);
@@ -595,6 +629,7 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
     beside = near;
   }
   let style, theme;
+  const prowlers = [];
   function setStyle(next) {
     if (style === next) return;
     style = next;
@@ -628,8 +663,22 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
     soil.color.setHex(style.soil ?? 0x7b5a3c);
     for (const body of bunnies) dressRabbit(body,style);
     for (const guest of guests.values()) dressRabbit(guest.body,style);
+    actors.remove(...prowlers.splice(0));
   }
   setStyle(styles[0]);
+
+  // The chasers of a level, as movement.js moves them. One that dozes lies flat, and one on the run bounds.
+  function showChasers(chasers, now) {
+    chasers.forEach(({at:[u,v],facing,mood},i) => {
+      const body = prowlers[i] ||= prowler(actors,style.chaser);
+      const pace = mood === 'chase' ? .016 : .008;
+      body.visible = true;
+      body.position.set(u,groundAt(u,v)+(mood === 'rest' ? 0 : Math.abs(Math.sin(now*pace+i))*(mood === 'chase' ? .1 : .03)),v);
+      body.rotation.y = facing;
+      body.scale.y = body.scale.x*(mood === 'rest' ? .62+.03*Math.sin(now*.002+i) : 1);
+    });
+    prowlers.forEach((body,i) => { if (i>=chasers.length) body.visible = false; });
+  }
 
   function nameTag(name) {
     const label = document.createElement('canvas'), context = label.getContext('2d');
@@ -905,6 +954,7 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
   return {
     ...interior,
     setStyle,
+    showChasers,
     playBoules,
     resetTouches,
     // For scripts/draw_map.js, which draws the 2D map.

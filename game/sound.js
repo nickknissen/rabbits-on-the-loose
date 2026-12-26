@@ -184,6 +184,15 @@ const sound = (() => {
     whoosh(up) {
       hiss({from:up ? 400 : 3000,to:up ? 3000 : 400,length:.35,level:.14});
     },
+    // A chaser has seen the rabbit: two quick warnings.
+    alarm() {
+      for (const at of [0,.16]) tone(520,{at,slide:780,length:.12,level:.08,wave:'square'});
+    },
+    // and has caught it: a tumble down.
+    caught() {
+      tone(420,{slide:110,length:.45,level:.2,wave:'triangle'});
+      hiss({from:1800,to:300,length:.3,level:.1});
+    },
   };
   for (const name in cues) cues[name] = cue(cues[name]);
 
