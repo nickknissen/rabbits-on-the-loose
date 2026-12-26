@@ -9,7 +9,7 @@ const inTown = (east, north, ...up) => {
 // A level begins and ends at the cage unless it has a `start` and a `goal`. An `open` one waits for no other.
 const townLevels = {
   regular:[
-    {name:'Frikvarter', task:'Byen: Saml 5 gulerødder i skolegården og på legepladsen.', open:true,
+    {name:'Frikvarter', task:'Byen: Saml 5 gulerødder i skolegården og på legepladsen.',
       start:inTown(-6,127), goal:{point:inTown(-6,127),place:'flagstangen'},
       points:[inTown(-9,137),inTown(-34,133),inTown(-13,109),inTown(-21,98),inTown(25,124)]},
     {name:'Storkampen', task:'Byen: Hent 6 gulerødder på sportspladsen. Bær 3 til hallen ad gangen.',
@@ -17,7 +17,7 @@ const townLevels = {
       points:[inTown(-200,18),inTown(-196,50),inTown(-216,70),inTown(-140.3,62),inTown(-120,9),inTown(-110,28)], capacity:3},
   ],
   manga:[
-    {name:'Tempelhaven', task:'Byen: Find 5 gulerødder i haven rundt om templet.', open:true,
+    {name:'Tempelhaven', task:'Byen: Find 5 gulerødder i haven rundt om templet.',
       start:inTown(-46.5,-113), goal:{point:inTown(-46.5,-113),place:'tempelporten'},
       points:[inTown(-34,-97),inTown(-60.5,-100),inTown(-20,-65),inTown(-57,-65),inTown(-75.5,-82)]},
     {name:'Ninjaprøven', task:'Byen: Følg 7 gulerødder hele vejen rundt om ninjaskolen.',
@@ -28,7 +28,7 @@ const townLevels = {
       points:[inTown(72,325),inTown(80,334),inTown(78,297),inTown(98,339),inTown(100,332)], delivery:{point:inTown(88,328),place:'legehuset'}},
   ],
   medieval:[
-    {name:'Kroens gryde', task:'Byen: Hent 6 gulerødder til suppen. Bær 3 til kroen ad gangen.', open:true,
+    {name:'Kroens gryde', task:'Byen: Hent 6 gulerødder til suppen. Bær 3 til kroen ad gangen.',
       start:inTown(-5,14), goal:{point:inTown(-5,14),place:'kroen'},
       points:[inTown(10,-20),inTown(28,-21),inTown(-22,9),inTown(-38,-10),inTown(-59.7,.8),inTown(4,-50)], capacity:3},
     {name:'Ridderturneringen', task:'Byen: Find 5 gulerødder på turneringspladsen.',
@@ -39,7 +39,7 @@ const townLevels = {
       points:[inTown(31,123),inTown(36,70),inTown(16,10),inTown(3,-35),inTown(9,-75),inTown(-1,-85),inTown(-18,-91)], trail:true},
   ],
   moon:[
-    {name:'Rumarenaen', task:'Byen: Hop efter 5 svævende gulerødder på banerne ved rumarenaen.', open:true,
+    {name:'Rumarenaen', task:'Byen: Hop efter 5 svævende gulerødder på banerne ved rumarenaen.',
       start:inTown(-123,47), goal:{point:inTown(-123,47),place:'rumarenaen'},
       points:[inTown(-140.3,62,3),inTown(-175,40,4),inTown(-200,18,4),inTown(-120,9,3.5),inTown(-110,28,3)]},
     {name:'Stjernestøv', task:'Byen: Følg 6 svævende gulerødder rundt om stjernekirken.',
