@@ -43,13 +43,27 @@ def test_the_map_follows_the_rabbit_into_town(game):
 
 def test_the_game_alone_has_no_exit_party_or_flight(game):
     expect(game.locator("#exit")).to_be_hidden()
+    expect(game.locator("#version")).to_be_hidden()
     expect(game.locator("#crowd")).to_be_hidden()
     assert game.evaluate("[flightAllowed,!!party]") == [False, False]
+
+
+def test_the_next_level_has_its_buttons(game):
+    game.locator(".choice").first.click()
+    game.locator("#missions button").first.click()
+    # The jump for joy needs a first picture of the world.
+    game.wait_for_function("world.stage.actors.children.filter(body => body.userData.life && body.visible).length === 1")
+    game.evaluate("elapsed = 20; finishMission()")
+    expect(game.locator("#result")).to_have_class("screen finale")
+    game.locator("#next").click()
+    for part in ("#back", "#goal", "#tally", "#power"):
+        expect(game.locator(part)).to_be_visible()
 
 
 HOST = """
 globalThis.rabbitHost = {
     account:'7',
+    version:'9236ef6',
     exit:{href:'/apps',label:'Alle programmer'},
     flight:true,
     joinParty:async (onArrive, onPresence) => {
@@ -65,6 +79,7 @@ def test_a_site_can_bring_its_own_host(page, url):
     page.goto(url)
     load(page)
     expect(page.locator("#exit")).to_have_text("Alle programmer")
+    expect(page.locator("#version")).to_have_text("Version 9236ef6")
     page.locator(".choice").first.click()
     page.locator("#missions button").first.click()
     page.wait_for_function("globalThis.shared?.style === 'regular'")
