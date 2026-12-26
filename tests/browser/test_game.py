@@ -70,6 +70,35 @@ def test_a_site_can_bring_its_own_host(page, url):
     assert page.evaluate("[flightAllowed,storageKey('regular')]") == [True, "rabbit-hunt-v1-7"]
 
 
+def test_a_faster_time_gives_more_stars_and_an_old_save_gets_its_own(page, url):
+    # From before there were three stars: a slow time, a fast one and a round joined late, which left no time.
+    old = "[{stars:1,Snefnug:500},{stars:1,Snefnug:500,Stormy:3},{stars:1}]"
+    page.add_init_script(f"localStorage.getItem('rabbit-hunt-v1-guest') || localStorage.setItem('rabbit-hunt-v1-guest',JSON.stringify({old}))")
+    page.goto(url)
+    load(page)
+    page.locator(".choice").first.click()
+    stages = page.locator("#missions button")
+    expect(stages.nth(0).locator(".stars")).to_have_text("★☆☆")
+    expect(stages.nth(1).locator(".stars")).to_have_text("★★★")
+    expect(stages.nth(2).locator(".stars")).to_have_text("★☆☆")
+    expect(page.locator("#progress")).to_contain_text("5 / 21 ★")
+    three, two = page.evaluate("parTimes(missions[0],home)")
+    expect(stages.nth(0)).to_contain_text(f"★★ på højst {two} s")
+    assert page.evaluate("duration()") == 5
+
+    page.evaluate(f"startMission(0); elapsed = {two}; finishMission()")
+    expect(page.locator("#awards")).to_have_text("★★☆")
+    expect(page.locator("#record")).to_contain_text(f"★★★ på højst {three} s")
+    page.evaluate(f"startMission(0); elapsed = {three}; finishMission()")
+    expect(page.locator("#awards")).to_have_text("★★★")
+    # A slower round afterwards shows what it earned, and takes nothing away.
+    page.evaluate("startMission(0); elapsed = 500; finishMission()")
+    expect(page.locator("#awards")).to_have_text("★☆☆")
+    page.locator("#all-levels").click()
+    expect(stages.nth(0).locator(".stars")).to_have_text("★★★")
+    expect(page.locator("#progress")).to_contain_text("7 / 21 ★")
+
+
 # Counts the notes the page starts, since nothing in a test can listen.
 COUNT_NOTES = """
 window.notes = 0;

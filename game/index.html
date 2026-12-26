@@ -614,7 +614,7 @@
     <p id="ability-info"></p>
     <p id="progress"></p>
     <div id="missions"></div>
-    <small>Kom i mål med alle gulerødderne for at få en stjerne.</small>
+    <small>Kom i mål med alle gulerødderne for at få en stjerne. Vær hurtig, og få to eller tre.</small>
     <div class="actions">
       <button class="pill" id="change">← Skift kanin</button>
       <button class="pill primary" id="explore">Gå på opdagelse</button>
@@ -748,7 +748,7 @@
       const saved = JSON.parse(localStorage.getItem(storageKey(id)));
       stages.forEach((stage,i) => {
         const row = saved?.[i];
-        // Saves from when a mission gave up to three stars count as one.
+        // A save only says that a level is finished. Its stars are worked out from the best times.
         if (!Number.isInteger(row?.stars) || row.stars<1) return;
         rows[i] = {stars:1};
         for (const name of ['Snefnug','Stormy']) {
@@ -759,11 +759,18 @@
   }
   let records = progress[styleId];
   let level, mission, elapsed, started, arriving, collected, remainingPoints, powerLeft, recharge;
-  const stars = n => n ? '★' : '☆';
-  const starCount = (rows=records) => Object.keys(rows).length;
-  // The style with the most stars decides, so a new world does not start with weaker abilities.
+  const stars = n => '★'.repeat(n) + '☆'.repeat(3-n);
+  // One star for a finished level, and up to three for the better of the two rabbits' best times.
+  // A round joined late leaves no time, so it stays at one.
+  const rating = (stage, record) => !record?.stars ? 0
+    : Math.max(1,...['Snefnug','Stormy'].filter(name => record[name]).map(name => starsFor(stage,home,record[name])));
+  const starCount = () => missions.reduce((sum,stage,i) => sum+rating(stage,records[i]),0);
+  // What the next star of a level takes, for a rabbit with one or two.
+  const nextStar = (stage, earned) => '★'.repeat(earned+1) + ' på højst ' + parTimes(stage,home)[2-earned] + ' s';
+  const finished = rows => Object.keys(rows).length;
+  // The style with the most finished levels decides, so a new world does not start with weaker abilities.
   function duration() {
-    return 4+Math.floor(Math.max(...Object.values(progress).map(starCount))/2);
+    return 4+Math.floor(Math.max(...Object.values(progress).map(finished))/2);
   }
   const seconds = t => t.toFixed(1).replace('.', ',') + ' s';
   const powerName = () => rabbit === 'Stormy' ? 'Spurt' : 'Vejviser';
@@ -1392,9 +1399,9 @@
         + (flightAllowed ? ' Tryk to gange på Hop for at flyve.' : '');
     }
     if (styleHint) document.querySelector('#ability-info').textContent += ' ' + styleHint;
-    const count = starCount(), allStars = missions.length, next = (duration()-3)*2;
+    const count = starCount(), allStars = 3*missions.length, next = (duration()-3)*2;
     document.querySelector('#progress').textContent = count + ' / ' + allStars + ' ★' + (count===allStars
-      ? ' · Alle stjerner samlet!' : next<=allStars ? ' · Næste ekstra sekund ved ' + next + ' ★' : '');
+      ? ' · Alle stjerner samlet!' : next<=missions.length ? ' · Næste ekstra sekund ved ' + next + ' klarede baner' : '');
     document.querySelector('#finds-count').textContent = 'Fund ' + found.size + ' / ' + finds.length;
     document.querySelector('#finds').replaceChildren(...finds.map(find => {
       const chip = document.createElement('span'), has = found.has(find.key);
@@ -1409,12 +1416,13 @@
     missions.forEach((stage,i) => {
       const button = document.createElement('button');
       const record = records[i];
-      const best = record?.[rabbit];
+      const best = record?.[rabbit], earned = rating(stage,record);
       button.disabled = i>0 && !stage.open && !records[i-1]?.stars;
       const hint = button.disabled ? 'Klar bane ' + i + ' først' : stage.task;
       button.innerHTML = '<b>' + (i+1) + '</b><span>' + stage.name + '<small>' + hint + '</small>'
         + (best ? '<small>Bedste ' + seconds(best) + '</small>' : '')
-        + '</span><span class="stars">' + stars(record?.stars || 0) + '</span>';
+        + (earned && earned<3 ? '<small>' + nextStar(stage,earned) + '</small>' : '')
+        + '</span><span class="stars">' + stars(earned) + '</span>';
       button.onclick = () => startMission(i);
       list.append(button);
     });
@@ -1463,6 +1471,7 @@
     const record = records[level] || {};
     const best = record[rabbit];
     record.stars = 1;
+    const earned = joinedLate ? 1 : starsFor(mission,home,elapsed);
     // A round joined after others had begun it earns the star, but its short clock is no record.
     if (!joinedLate) record[rabbit] = Math.min(best || Infinity,elapsed);
     records[level] = record;
@@ -1471,12 +1480,13 @@
     catch (error) { saved = false; }
     result.hidden = false;
     document.querySelector('#congrats').textContent = rabbit + (mission.goal ? ' er i mål!' : ' er hjemme!');
-    document.querySelector('#awards').textContent = stars(1);
+    document.querySelector('#awards').textContent = stars(earned);
     document.querySelector('#summary').textContent = mission.name + ' · ' + seconds(elapsed)
       + (joinedLate ? '' : best && elapsed<best ? ' · Ny rekord!' : ' · Bedste tid ' + seconds(record[rabbit]));
     const tips = [];
+    if (earned<3 && !joinedLate) tips.push(nextStar(mission,earned) + '.');
     if (duration()>before) tips.push('Begge kaniners evner varer nu ' + duration() + ' sekunder!');
-    if (starCount()===missions.length) tips.push('Du har samlet alle ' + missions.length + ' stjerner!');
+    if (starCount()===3*missions.length) tips.push('Du har samlet alle ' + 3*missions.length + ' stjerner!');
     if (!saved) tips.push('Fremskridt gemmes kun, mens siden er åben.');
     document.querySelector('#record').textContent = tips.join(' ');
     const next = document.querySelector('#next');

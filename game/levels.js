@@ -55,3 +55,34 @@ const townLevels = {
 const levelSets = Object.fromEntries(Object.entries(townLevels).map(([style,levels]) =>
   [style,[...rabbitHome.levels[style],...levels,...(rabbitHome.lastLevels[style] || [])]]));
 const exploration = {name:'På opdagelse', points:[], explore:true};
+
+// The shortest way through a level, in straight lines from stop to stop. `cage` is where a level without a
+// `start` or a `goal` begins and ends.
+function routeLength({start,points,goal,delivery,trail,capacity}, cage) {
+  const from = start || cage, to = goal?.point || cage;
+  const far = (a,b) => Math.hypot(a[0]-b[0],a[1]-b[1]);
+  let least = Infinity;
+  // Tries the carrots in every order, and leaves an order as soon as it is longer than the best one.
+  (function visit(at, left, length) {
+    if (length>=least) return;
+    if (!left.length)
+      return void (least = Math.min(least,length+(delivery ? far(at,delivery.point)+far(delivery.point,to) : far(at,to))));
+    // More than eight carrots would be too many orders, so those are taken as they come.
+    for (const point of trail || points.length>8 ? left.slice(0,1) : left) {
+      const rest = left.filter(other => other !== point);
+      // A full basket is emptied at the goal before the next carrot.
+      const full = capacity && rest.length && (points.length-rest.length)%capacity === 0;
+      visit(full ? to : point,rest,length+far(at,point)+(full ? far(point,to) : 0));
+    }
+  })(from,points,0);
+  return least;
+}
+// The slowest times that give three stars and two, in whole seconds. Any time gives one.
+// A level can name its own as `par:[three,two]`.
+function parTimes(stage, cage) {
+  if (stage.par) return stage.par;
+  // At the rabbit's pace outdoors, with a second for the hop to each carrot in the air.
+  const least = routeLength(stage,cage)/5.5 + stage.points.filter(point => point[2]).length;
+  return [Math.ceil(least*1.5+2),Math.ceil(least*2.2+4)];
+}
+const starsFor = (stage, cage, time) => 3-parTimes(stage,cage).filter(par => time>par).length;
