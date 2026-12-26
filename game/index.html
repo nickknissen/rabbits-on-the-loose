@@ -852,7 +852,7 @@
   <div id="move-zone"></div>
   <header>
     <button class="pill" id="back">← Baner</button>
-    <button class="pill" id="fullscreen" aria-label="Fuld skærm" aria-pressed="false" hidden>
+    <button class="pill" id="fullscreen" aria-label="Fuld skærm" aria-pressed="false" aria-keyshortcuts="H" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
         <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>
       </svg>
@@ -2112,6 +2112,7 @@
     if (event.code === 'KeyV' && !canvas.hidden && !event.repeat) return perspective.click();
     if (event.code === 'KeyM' && world && !event.repeat) return view3D(canvas.hidden);
     if (event.code === 'KeyL' && !event.repeat) return mute.click();
+    if (event.code === 'KeyH' && !fullscreen.hidden && !event.repeat) return fullscreen.click();
     if (event.code === 'Space' && !canvas.hidden && event.target.tagName !== 'BUTTON') {
       event.preventDefault();
       if (!event.repeat) jumpPress(event);

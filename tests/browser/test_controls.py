@@ -378,6 +378,43 @@ def test_fullscreen_toggle(page, url, viewport):
     expect(button).to_have_attribute("aria-pressed", "false")
 
 
+def test_fullscreen_key(page, url):
+    page.goto(url)
+    load(page)
+    if not page.evaluate("document.fullscreenEnabled"):
+        pytest.skip("This browser has no full screen")
+    button = page.locator("#fullscreen")
+    expect(button).to_have_attribute("aria-keyshortcuts", "H")
+    page.evaluate(
+        """() => {
+            window.presses = 0;
+            fullscreen.addEventListener('click', () => presses++);
+        }"""
+    )
+    page.keyboard.press("h")
+    page.get_by_role("button", name="Snefnug").click()
+    page.keyboard.press("h")
+    page.locator("#missions button").first.click()
+    for modifier in ("ctrlKey", "altKey", "metaKey", "repeat"):
+        page.evaluate(
+            """modifier => canvas.dispatchEvent(
+                new KeyboardEvent('keydown',{code:'KeyH',bubbles:true,[modifier]:true}))""",
+            modifier,
+        )
+    assert page.evaluate("presses") == 0
+    page.keyboard.press("h")
+    page.wait_for_function("document.fullscreenElement === document.documentElement")
+    expect(button).to_have_attribute("aria-pressed", "true")
+    page.keyboard.press("h")
+    page.wait_for_function("!document.fullscreenElement")
+    expect(button).to_have_attribute("aria-pressed", "false")
+
+    # The button is hidden where the browser has no full screen, and then the key does nothing.
+    page.evaluate("fullscreen.hidden = true")
+    page.keyboard.press("h")
+    assert page.evaluate("presses") == 2
+
+
 @pytest.mark.parametrize("style", ["regular", "medieval"])
 def test_digging_on_exploration(page, url, style):
     page.goto(url)
