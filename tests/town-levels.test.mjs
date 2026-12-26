@@ -4,9 +4,9 @@ import {arrive,inTheAir,stand,useStyle} from './game.mjs';
 
 const stages = Object.entries(levelSets).flatMap(([style,list]) =>
   list.filter(stage => stage.start).map(stage => ({style,...stage})));
-// A level of hide-and-seek ends at a hiding place, which can be any of them.
-const stopsOf = ({start,points,delivery,goal,hides}) => hides ? hides.flatMap(hide => [start,hide])
-  : [start,...points,...(delivery ? [delivery.point] : []),goal?.point || home];
+// A level of hide-and-seek ends at a hiding place, which can be any of them, and a race at any carrot.
+const stopsOf = ({start,points,delivery,goal,hides,rival}) => hides ? hides.flatMap(hide => [start,hide])
+  : rival ? [start,rival,...points] : [start,...points,...(delivery ? [delivery.point] : []),goal?.point || home];
 
 // The open ground under every level and find, noted down once, as the styles share it.
 const step = 1/3, margin = 40, all = [...stages.flatMap(stopsOf),...townFinds.map(find => find.place || find.point)];
@@ -59,8 +59,8 @@ function caught([u,v,up]) {
 }
 
 test('every style has levels in town',() => {
-  assert.deepEqual(Object.values(levelSets).map(list => list.filter(stage => stage.start).length),[6,7,7,7]);
-  for (const list of Object.values(levelSets)) for (const kind of ['chasers','buried','night','hides'])
+  assert.deepEqual(Object.values(levelSets).map(list => list.filter(stage => stage.start).length),[7,8,8,8]);
+  for (const list of Object.values(levelSets)) for (const kind of ['chasers','buried','night','hides','race'])
     assert.equal(list.filter(stage => stage[kind]).length,1,kind);
 });
 

@@ -137,6 +137,11 @@ const sound = (() => {
       note(count+voice.scale.length,{at:.07,level:.12});
       hiss({from:3000,to:1500,length:.05,level:.06});
     },
+    // The other rabbit takes one in a race: two notes down.
+    rival() {
+      note(3,{level:.13});
+      note(1,{at:.1,level:.13});
+    },
     // The basket is full, or the last carrot is in it.
     full() {
       ring(voice.fanfare[1],{at:.22,level:.16});

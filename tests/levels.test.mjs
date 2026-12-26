@@ -94,7 +94,8 @@ test('a faster time gives more stars',() => {
   assert.deepEqual(parTimes({...stage,buried:true},cage),[20,31]);
   // Hide-and-seek is timed by the hiding place furthest away: five seconds off here.
   assert.deepEqual(parTimes({start:[0,0],points:[],hides:[[11,0],[0,-27.5]]},cage),[12,22]);
-  for (const stage of Object.values(levelSets).flat()) {
+  // A race gives its stars for the rival instead.
+  for (const stage of Object.values(levelSets).flat().filter(stage => !stage.race)) {
     const [three,two] = parTimes(stage,home);
     assert.ok(three>5 && three<two && two<300,stage.name);
   }

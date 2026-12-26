@@ -19,9 +19,12 @@ Then open http://localhost:8000.
 - `game/index.html` is the page and the game loop. `levels.js` and `movement.js` are plain scripts whose names it
   uses directly; `world.js` and the rest are modules that draw.
 - A level with `chasers` in `levels.js` has an animal that dozes at its post and runs after a rabbit it sees. Its
-  rules are at the end of `movement.js`, and its name and look for each style are in `styles.js`.
+  rules are in `movement.js`, and its name and look for each style are in `styles.js`.
 - `levels.js` has more kinds of level in `kindLevels`: `buried` carrots that are dug up, `night`, and `hides` where
   the other rabbit is found. The best run of every level comes back as a see-through rabbit to race.
+- A level with `race` is a race for the carrots in the school yard against the other rabbit. Its rules and
+  route-finding are at the end of `movement.js`, with how fast it is in `race.rivals`. The stars are for the hardest
+  one beaten.
 - The two rabbits differ by their power and by `gifts` in `movement.js`: Snefnug digs with fewer scoops and Stormy
   hops further.
 - The rabbits move their ears and groom themselves when they stand still, nibble at a carrot they pick up and do a
