@@ -19,7 +19,8 @@ jobs:
       - run: node --test tests/*.test.mjs
 
   browser:
-    runs-on: ubuntu-latest
+    # Playwright 1.60 has no browsers for the Ubuntu after this one.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
