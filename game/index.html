@@ -717,6 +717,7 @@
 <script src="home/home.js"></script>
 <script src="levels.js"></script>
 <script src="movement.js"></script>
+<script src="gamepad.js"></script>
 <script>
   const menu = document.querySelector('#menu');
   const game = document.querySelector('#game');
@@ -1705,6 +1706,8 @@
     }
   });
   window.addEventListener('keyup', event => held.delete(event.code));
+  // A gamepad works the names and buttons above, from gamepad.js.
+  gamepad.start();
 
 </script>
 <script type="module">
