@@ -49,6 +49,8 @@ jobs:
     concurrency: pages
     steps:
       - uses: actions/checkout@v7
+      # The start screen shows which commit the page was made from.
+      - run: echo "rabbitHost.version = '${GITHUB_SHA::7}';" >> game/host.js
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

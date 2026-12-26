@@ -20,8 +20,8 @@ Then open http://localhost:8000.
   uses directly; `world.js` and the rest are modules that draw.
 - The menus are for children who are only learning to read: one question on each screen, and a picture beside every
   word. A world's picture is `world-<style>.webp`, and `levelIcon` in `index.html` picks a level's from its kind.
-- The start menu shows the version, `#version` in `index.html`. Raise it with every change to the game, so one can see
-  which version a site has.
+- The start menu shows the version when `host.js` has one: the commit of this repository the site was made from. GitHub
+  Pages gets it in `ci.yml`.
 - A level with `chasers` in `levels.js` has an animal that dozes at its post and runs after a rabbit it sees. Its
   rules are in `movement.js`, and its name and look for each style are in `styles.js`.
 - `levels.js` has more kinds of level in `kindLevels`: `buried` carrots that are dug up, `night`, and `hides` where

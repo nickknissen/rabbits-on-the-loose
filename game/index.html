@@ -786,7 +786,7 @@
     <button class="choice" aria-label="Snefnug"><span class="bunny"></span><strong>Snefnug</strong><small>🧭 Viser vej<br>⛏️ Graver hurtigt</small></button>
     <button class="choice" aria-label="Stormy"><span class="bunny stormy"></span><strong>Stormy</strong><small>⚡ Løber hurtigt<br>☁️ Hopper langt</small></button>
   </div>
-  <small id="version">Version 1.0</small>
+  <small id="version" hidden></small>
 </main>
 <main class="screen" id="levels" hidden>
   <section class="sheet">
@@ -909,6 +909,8 @@
   const game = document.querySelector('#game');
   if (rabbitHost.exit) Object.assign(document.querySelector('#exit'),
     {href:rabbitHost.exit.href,textContent:rabbitHost.exit.label,hidden:false});
+  if (rabbitHost.version) Object.assign(document.querySelector('#version'),
+    {textContent:'Version ' + rabbitHost.version,hidden:false});
   const board = document.querySelector('#board');
   board.style.setProperty('--shape',width/depth);
   const player = document.querySelector('#player');
