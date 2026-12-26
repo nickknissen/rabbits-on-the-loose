@@ -46,3 +46,28 @@ test('gravity is low on the moon',() => {
   assert.ok(moon.leaps.some(({roof}) => roof));
   assert.deepEqual(hops('regular'),regular);
 });
+
+test('the shortest way through a level follows its rules',() => {
+  const cage = [0,0], points = [[10,0],[5,0],[20,0]];
+  assert.equal(routeLength({points},cage),40);
+  assert.equal(routeLength({points,trail:true},cage),50);
+  // One at a time, each is carried to the goal before the next.
+  assert.equal(routeLength({points,capacity:1},cage),70);
+  assert.equal(routeLength({points,capacity:3},cage),40);
+  assert.equal(routeLength({points:[[10,0]],delivery:{point:[10,10]}},cage),20+Math.hypot(10,10));
+  assert.equal(routeLength({points,start:[30,0],goal:{point:[0,0]}},cage),30);
+});
+
+test('a faster time gives more stars',() => {
+  // Ten seconds at the rabbit's pace.
+  const stage = {points:[[27.5,0]]}, cage = [0,0];
+  assert.deepEqual(parTimes(stage,cage),[17,26]);
+  assert.deepEqual([1,17,17.1,26,26.1,500].map(time => starsFor(stage,cage,time)),[3,3,2,2,1,1]);
+  // A second more for a carrot in the air.
+  assert.deepEqual(parTimes({points:[[27.5,0,3]]},cage),[19,29]);
+  assert.deepEqual(parTimes({...stage,par:[5,9]},cage),[5,9]);
+  for (const stage of Object.values(levelSets).flat()) {
+    const [three,two] = parTimes(stage,home);
+    assert.ok(three>5 && three<two && two<300,stage.name);
+  }
+});
