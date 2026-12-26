@@ -372,6 +372,12 @@
   .stars { color: #ffb117; text-shadow: 0 2px #a9620c; letter-spacing: 1px; white-space: nowrap; }
   #progress { padding: 9px; background: #e2efe2; border-radius: 14px; color: #225946; }
   #awards { font-size: 52px; }
+  /* The world stays behind the result, which waits for the rabbit's jump for joy. */
+  #result.finale { position: relative; z-index: 1; background: none; }
+  #result.finale .sheet { animation: arrive .35s 1.4s ease-out both; }
+  #result.finale:not([hidden]) ~ #game { display: block !important; position: fixed; inset: 0; }
+  #result.finale ~ #game > :not(#world) { visibility: hidden; }
+  @keyframes arrive { from { opacity: 0; translate: 0 40px; pointer-events: none; } }
   .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin: 14px 0 6px; }
   .primary, #power { background: #167c79; color: white; box-shadow: 0 4px #164e48; }
   #power.fast { background: #7844a1; box-shadow: 0 4px #532e6f; }
@@ -1023,6 +1029,7 @@
       scoops.set(key,(scoops.get(key) || 0)+1);
       if (scoops.get(key)<scoopsFor(rabbit)) return announce('Der er noget hernede! Grav videre …');
       if (walkable[cell(position)]) refuge = position;
+      world?.nibble();
       return take(carrot.point);
     }
     if (!find) {
@@ -1357,6 +1364,7 @@
     // A buried one is dug up, in scoop.
     if (mission.buried) return;
     if (walkable[cell(position)]) refuge = position;
+    world?.nibble();
     take(item.point);
   }
 
@@ -1625,6 +1633,11 @@
     frame = requestAnimationFrame(tick);
   }
 
+  // The rabbit's binky, seen behind the result until the celebration is over.
+  function finale(now) {
+    if (!result.hidden && world.encore(now)) frame = requestAnimationFrame(finale);
+  }
+
   function finishMission() {
     leaveGame();
     sound.finish();
@@ -1644,6 +1657,9 @@
     try { localStorage.setItem(storageKey(styleId),JSON.stringify(records)); }
     catch (error) { saved = false; }
     result.hidden = false;
+    const binky = !canvas.hidden && !!world?.binky();
+    result.classList.toggle('finale',binky);
+    if (binky) frame = requestAnimationFrame(finale);
     document.querySelector('#congrats').textContent = rabbit
       + (mission.hides ? ' fandt ' + otherRabbit() + '!' : mission.goal ? ' er i mål!' : ' er hjemme!');
     document.querySelector('#awards').textContent = stars(earned);

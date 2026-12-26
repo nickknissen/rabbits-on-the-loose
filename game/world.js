@@ -280,7 +280,92 @@ function lop(scene, dark) {
   oval(0xf48a92,[0,1.51,1.64],[.27,.18,.15]);
   // About 19 cm from nose to tail at 1.36 world units per metre.
   body.scale.setScalar(.075);
+  body.userData.parts = body.children.slice();
+  body.userData.joints = [joint(body)];
+  body.userData.life = newLife();
   return body;
+}
+
+// Gathers the head, ears and front paws of a rabbit or its costume in groups that can turn. A group has its origin
+// where the rabbit has, so a part keeps its place in the model, and a thing to wear can be added to the head.
+function joint(model) {
+  const group = (name, parent, pivot) => {
+    const part = new T.Group();
+    part.name = name;
+    part.userData.pivot = new T.Vector3(...pivot).sub(model.position);
+    parent.add(part);
+    return part;
+  };
+  const parts = model.children.slice(), sides = [-1,1];
+  const head = group('head',model,[0,1.15,.1]);
+  const ears = sides.map(side => group('ear',head,[side*.85,2.1,.7]));
+  const paws = sides.map(side => group('paw',model,[side*.46,.5,.45]));
+  for (const part of parts) {
+    const at = part.position.clone().add(model.position), right = Number(at.x>0);
+    if (at.y<.6 && at.z>=.5) paws[right].add(part);
+    else if (at.y>1.2 && at.z>0) (Math.abs(at.x)>1 && at.y<1.4 ? ears[right] : head).add(part);
+  }
+  return {head,ears,paws};
+}
+
+function bend({position,rotation,userData:{pivot}}, pitch, yaw, roll, up = 0, out = 0) {
+  rotation.set(pitch,yaw,roll);
+  position.copy(pivot).applyEuler(rotation).negate().add(pivot);
+  position.y += up;
+  position.z += out;
+}
+
+// Seconds. A rabbit left alone grooms itself, and again after a rest.
+const nibbleTime = .7, binkyTime = 1.4, twitchTime = .45, groomAfter = 6, groomTime = 3.6, groomRest = 8;
+// `still` is how long the rabbit has stood still, and `twitch` when in that time an ear moves.
+// `nibble` and `binky` are what is left of them.
+const newLife = () => ({still:0, twitch:1+3*Math.random(), side:0, nibble:0, binky:0, antic:null});
+
+// Moves the parts of a rabbit after its body has been placed. Only for show: the rules know nothing of it.
+function enliven(body, dt, stirred) {
+  const {life,joints} = body.userData, costume = body.getObjectByName('costume');
+  if (joints[1]?.costume !== costume) joints.splice(1,1,...costume ? [{costume,...joint(costume)}] : []);
+  life.nibble = Math.max(0,life.nibble-dt);
+  life.binky = Math.max(0,life.binky-dt);
+  if (stirred || life.nibble || life.binky) Object.assign(life,{still:0,twitch:1+3*Math.random()});
+  else life.still += dt;
+  if (life.still>life.twitch+twitchTime) Object.assign(life,{twitch:life.still+2+4*Math.random(),side:Math.floor(2*Math.random())});
+  const grooming = life.still<groomAfter ? 0 : (life.still-groomAfter)%(groomTime+groomRest);
+  life.antic = life.binky ? 'binky' : life.nibble ? 'nibble' : grooming && grooming<groomTime ? 'groom'
+    : life.still>life.twitch ? 'twitch' : null;
+
+  let pitch = 0, yaw = 0, roll = 0, reach = 0, rub = 0, tuck = 0;
+  const flare = [0,0];
+  body.rotation.z = 0;
+  if (life.antic === 'binky') {
+    // Two jumps, twisting the hips one way and the head the other, and then the reverse.
+    const phase = 2*Math.PI*(1-life.binky/binkyTime), twist = Math.sin(phase), up = Math.abs(twist);
+    body.position.y += .34*up;
+    body.rotateY(.7*twist);
+    body.rotateX(-.3*Math.sin(2*phase));
+    body.rotateZ(.45*twist);
+    yaw = -.8*twist;
+    tuck = .7*up;
+    flare.fill(1.1*up);
+  } else if (life.antic === 'nibble') {
+    const phase = 1-life.nibble/nibbleTime;
+    pitch = .5*Math.sin(Math.PI*phase)+.09*Math.sin(8*Math.PI*phase);
+  } else if (life.antic === 'groom') {
+    const ease = Math.min(1,grooming/.35,(groomTime-grooming)/.35);
+    body.rotateX(-.3*ease);
+    pitch = ease*(.38+.09*Math.sin(9*grooming));
+    roll = ease*.12*Math.sin(4.5*grooming);
+    reach = ease;
+    rub = ease*.13*Math.sin(9*grooming);
+  } else if (life.antic === 'twitch') {
+    const phase = (life.still-life.twitch)/twitchTime;
+    flare[life.side] = .55*Math.abs(Math.sin(2*Math.PI*phase))*(1-.4*phase);
+  }
+  for (const {head,ears,paws} of joints) {
+    bend(head,pitch,yaw,roll);
+    ears.forEach((ear,i) => bend(ear,0,0,(i ? 1 : -1)*flare[i]));
+    paws.forEach((paw,i) => bend(paw,-1.1*reach-tuck,0,(i ? .2 : -.2)*reach,.45*reach+(i ? rub : -rub),.85*reach));
+  }
 }
 
 // A chaser of movement.js by its look in styles.js, about twice the size of a rabbit. It faces +z, as the rabbits do.
@@ -718,7 +803,7 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
     return tag;
   }
   // The other players' rabbits, eased towards where each was last heard from.
-  function showGuests(others) {
+  function showGuests(others, dt) {
     for (const [id,guest] of guests) {
       if (others.some(other => other.id === id && other.dark === guest.dark)) continue;
       guest.tag.material.map.dispose();
@@ -732,7 +817,7 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
         group.name = 'guest';
         actors.add(group);
         group.add(tag);
-        guest = {group,tag,body:lop(group,dark),dark,u,v,y:elevation,stride:0};
+        guest = {group,tag,body:lop(group,dark),dark,u,v,y:elevation,facing:0,stride:0};
         dressRabbit(guest.body,style);
         // The player's own best run is seen through.
         if (id === 'ghost') guest.body.traverse(part => part.material && Object.assign(part.material,{transparent:true,opacity:.45}));
@@ -743,12 +828,14 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
       guest.v += dv*ease;
       guest.y += (elevation-guest.y)*ease;
       if (far>.01) {
-        guest.body.rotation.y = Math.atan2(du,dv);
+        guest.facing = Math.atan2(du,dv);
         guest.stride += far*ease*3.1*(style.gait?.pace || 1);
       }
       const hop = far>.01 ? Math.abs(Math.sin(guest.stride))*(style.gait?.lift || .12) : 0;
       guest.group.position.set(guest.u,groundAt(guest.u,guest.v)+.043+guest.y+hop,guest.v);
       guest.tag.quaternion.copy(camera.quaternion);
+      guest.body.rotation.set(0,guest.facing,0);
+      if (id !== 'ghost') enliven(guest.body,dt,calm.matches || far>.01 || Math.abs(elevation-guest.y)>.01);
     }
   }
   const ray = new T.Raycaster();
@@ -756,6 +843,9 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
   // Left drag orbits independently of the angle behind the rabbit.
   let heading = yaw, pitch = 0, zoom = 1, driving = false;
   let firstPerson = false, eyePitch = 0, eyeFov = 70, celebrationUntil = 0, celebrationColor = 0xffffff;
+  // `clock` is when the last picture was drawn and `shown` what was in it. `steered` is whether the player has moved since.
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let clock = 0, shown, steered = false;
   function resetTouches() {
     drag = pinch = null;
     canvas.style.cursor = '';
@@ -828,11 +918,14 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
       camera.aspect = width/h;
       camera.updateProjectionMatrix();
     }
+    const dt = Math.max(0,Math.min(.12,(now-clock)/1000));
+    clock = now;
+    shown = [...arguments];
     followTown(position);
     updateGates(position);
     updateSites(position);
     interior.updateDoors(position);
-    showGuests(others);
+    showGuests(others,dt);
     const roof = roofAt(position);
     // Above the eaves: on the roof, or on the way there from the trampoline.
     const aloft = flying || (roof ? elevation>=roof.top-.2 : elevation>3.2);
@@ -856,6 +949,8 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
     const digging = burst && now-burst.start<500 ? (now-burst.start)/500 : -1;
     bunny.rotation.x = flying ? (distance ? .16 : 0) : digging>=0 ? .3+.12*Math.sin(now*.04) : distance ? -.14*Math.sin(stride*2) : 0;
     bunny.scale.y = bunny.scale.x*(1+.018*Math.sin(now*.004));
+    enliven(bunny,dt,calm.matches || steered || !!distance || flying || elevation!==floor || digging>=0);
+    steered = false;
     clods.forEach((clod,i) => {
       clod.visible = digging>=0;
       if (!clod.visible) return;
@@ -988,6 +1083,29 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
       celebrationColor = color;
       celebrationUntil = performance.now()+4000;
     },
+    // What the player's rabbit is doing of its own accord: 'twitch', 'groom', 'nibble', 'binky' or null.
+    get antic() { return bunnies.find(body => body.visible)?.userData.life.antic ?? null; },
+    nibble() {
+      if (!calm.matches) for (const body of bunnies) body.userData.life.nibble = nibbleTime;
+    },
+    // Begins the jump for joy at the end of a level, or returns false if it would not be seen.
+    binky() {
+      if (!shown || firstPerson || calm.matches) return false;
+      for (const body of bunnies) Object.assign(body.userData.life,{nibble:0,binky:binkyTime});
+      this.celebrate(0xffdc54);
+      return true;
+    },
+    // Draws the last picture of a level again, with the rabbit turning to the camera, until the celebration is over.
+    encore(now) {
+      if (!shown) return false;
+      const [before,position,dark,,,elevation,floor,others,,...rest] = shown;
+      const dt = Math.max(0,Math.min(.12,(now-before)/1000)), turn = yaw-facing;
+      driving = false;
+      facing += Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-7*dt));
+      draw(now,position,dark,[],false,Math.max(floor,elevation-6*dt),floor,
+        others?.filter(other => other.id !== 'ghost'),false,...rest);
+      return performance.now()<celebrationUntil;
+    },
     // Each site is {point, floor, open, mound}: an unopened mound is a heap of soil, an opened site a hole.
     markDigs(sites) {
       marks.clear();
@@ -1018,7 +1136,8 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
     // Looks out of the cage, or from one point towards another.
     reset(from, to) {
       playBoules.reset();
-      last = null;
+      last = shown = null;
+      for (const body of bunnies) body.userData.life = newLife();
       celebrationUntil = 0;
       heading = yaw = from ? Math.atan2(from[0]-to[0],from[1]-to[1]) : cage.yaw;
       facing = heading + Math.PI;
@@ -1028,6 +1147,7 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
     get cameraYaw() { return yaw; },
     direction(dx,dy,turn,dt,keyboard) {
       const aiming = drag?.mouse && (drag.buttons & 2);
+      steered ||= !!(dx || dy || turn || keyboard);
       driving = keyboard || aiming;
       if (aiming) dx += turn;
       else {
