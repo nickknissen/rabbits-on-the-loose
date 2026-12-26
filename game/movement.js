@@ -323,3 +323,72 @@ function moveRabbit(dx,dy,speed,dt,autoJump=false) {
     advanceHeight(dt/steps);
   }
 }
+
+// What sets the two rabbits apart, beside the power each has in index.html.
+// Snefnug digs: a scoop fewer for everything under the ground, and less of a pause between scoops, in seconds.
+// Stormy hops: faster through the air, so a hop reaches a quarter further. The trampoline's leap is the same for both.
+const gifts = {Snefnug:{scoops:-1, pause:.35}, Stormy:{air:1.25}};
+const scoopsFor = (name, sand) => (sand ? 2 : 3)+(gifts[name]?.scoops || 0);
+// How fast a rabbit moves, in units a second. `spurt` is Stormy's power.
+function paceOf(name, {indoors, spurt}) {
+  const hopping = !leaping && (velocity || elevation>floorAt(position));
+  return (indoors ? 2.6 : 5.5)*(spurt ? 1.5 : 1)*(leaping ? 1.35 : 1)*(hopping && gifts[name]?.air || 1);
+}
+
+// A chaser of a level in levels.js: an animal that dozes at its post and runs after a rabbit it sees.
+// Distances are in the game's units, speeds in units a second and times in seconds. The rabbit runs 5.5.
+const chase = {sight:8, leash:18, speed:4.8, stroll:2.6, rest:2.5, wind:10, reach:.55, height:.6};
+const newChaser = post => ({post, at:post.slice(0,2), mood:'rest', rested:chase.rest, facing:0});
+// Whether nothing taller than a hedge to jump stands between two points.
+function clearSight(a, b) {
+  const steps = Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])*resolution);
+  for (let i=1; i<steps; i++) {
+    if (floors[cell([a[0]+(b[0]-a[0])*i/steps,a[1]+(b[1]-a[1])*i/steps])]>1) return false;
+  }
+  return true;
+}
+// Moves one chaser for `dt` seconds. It keeps to the ground the rabbit walks on, so it climbs nothing.
+// `rabbits` are {point, elevation}, the player's own first. Gives 'seen' when a chase begins
+// and 'caught' when it ends at the player's rabbit.
+function advanceChaser(chaser, rabbits, dt) {
+  const far = (a,b) => Math.hypot(a[0]-b[0],a[1]-b[1]);
+  const nearest = list => list.reduce((a,b) => !a || far(b.point,chaser.at)<far(a.point,chaser.at) ? b : a,null);
+  function walk(to, speed) {
+    const length = far(to,chaser.at), steps = Math.ceil(speed*dt*resolution);
+    if (length<.01 || !steps) return;
+    const [dx,dy] = [(to[0]-chaser.at[0])/length,(to[1]-chaser.at[1])/length];
+    chaser.facing = Math.atan2(dx,dy);
+    const stride = Math.min(length,speed*dt)/steps, free = point => walkable[cell(point)];
+    for (let i=0; i<steps; i++) {
+      const [x,z] = chaser.at, u = x+dx*stride, v = z+dy*stride;
+      if (free([u,v])) chaser.at = [u,v];
+      else if (free([u,z])) chaser.at = [u,z];
+      else if (free([x,v])) chaser.at = [x,v];
+    }
+  }
+  const tire = () => Object.assign(chaser,{mood:'back',strolled:0}) && undefined;
+  if (chaser.mood === 'back') {
+    walk(chaser.post,chase.stroll);
+    chaser.strolled += dt;
+    // One that is stuck behind something on the way lies down where it is.
+    if (far(chaser.post,chaser.at)<.1 || chaser.strolled>chase.leash/chase.stroll+3) Object.assign(chaser,{mood:'rest',rested:0});
+    return;
+  }
+  if (chaser.mood === 'rest') {
+    chaser.rested += dt;
+    const seen = chaser.rested>=chase.rest && nearest(rabbits.filter(({point,elevation}) => elevation<chase.height
+      && far(point,chaser.at)<chase.sight && far(point,chaser.post)<chase.leash && clearSight(chaser.at,point)));
+    if (!seen) return;
+    Object.assign(chaser,{mood:'chase',chased:0,lost:0});
+    return 'seen';
+  }
+  const prey = nearest(rabbits.filter(({point}) => far(point,chaser.post)<chase.leash));
+  chaser.chased += dt;
+  // A rabbit in the air comes down again. One that stays up is standing on something.
+  chaser.lost = prey?.elevation>=chase.height ? chaser.lost+dt : 0;
+  if (!prey || chaser.chased>chase.wind || chaser.lost>16/gravity+.7) return tire();
+  walk(prey.point,chase.speed);
+  if (far(prey.point,chaser.at)>=chase.reach || prey.elevation>=chase.height) return;
+  tire();
+  if (prey === rabbits[0]) return 'caught';
+}

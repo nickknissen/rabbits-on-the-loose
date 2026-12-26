@@ -283,6 +283,40 @@ function lop(scene, dark) {
   return body;
 }
 
+// A chaser of movement.js by its look in styles.js, about twice the size of a rabbit. It faces +z, as the rabbits do.
+function prowler(scene, {fur, patch, eye=0x2a2418, ears, tail, robot}) {
+  const body = new T.Group();
+  body.name = 'chaser';
+  scene.add(body);
+  const oval = (color, position, size) => mesh(body,sphere,color,position,size);
+  if (robot) {
+    mesh(body,cylinder,fur,[0,.45,0],[3,.5,3]);
+    oval(patch,[0,.7,0],[2.2,1.3,2.2]);
+    mesh(body,cylinder,0x30324a,[0,1.7,-.5],[.08,1.2,.08]);
+    oval(eye,[0,2.35,-.5],[.3,.3,.3]);
+    oval(eye,[0,.75,1.05],[.7,.4,.3]);
+  } else {
+    oval(fur,[0,1.25,-.2],[1.5,1.4,2.9]);
+    oval(patch,[0,.95,.3],[1.1,.9,1.7]);
+    oval(fur,[0,1.95,1.45],[1.35,1.25,1.3]);
+    oval(patch,[0,1.75,2],[.75,.6,.6]);
+    oval(0x2a2025,[0,1.85,2.3],[.22,.16,.14]);
+    for (const side of [-1,1]) {
+      oval(eye,[side*.34,2.12,1.98],[.22,.26,.14]);
+      const ear = ears === 'floppy' ? oval(patch,[side*.66,1.95,1.4],[.34,.95,.62])
+        : mesh(body,cone,fur,[side*.42,2.72,1.4],[.5,.75,.36]);
+      ear.rotation.z = ears === 'floppy' ? side*.25 : -side*.2;
+      for (const z of [-1.2,.85]) mesh(body,cylinder,fur,[side*.45,.4,z],[.36,.8,.36]);
+    }
+    const bushy = tail === 'bushy';
+    const end = oval(bushy ? fur : patch,[0,bushy ? 1.7 : 2,bushy ? -2.2 : -1.8],bushy ? [.8,.8,1.9] : [.26,1.6,.26]);
+    end.rotation.x = bushy ? .5 : -.35;
+    if (bushy) oval(0xfff6eb,[0,2.2,-3],[.55,.55,.7]);
+  }
+  body.scale.setScalar(.2);
+  return body;
+}
+
 function prize(scene, returning) {
   const group = new T.Group();
   scene.add(group);
@@ -594,7 +628,25 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
     clearView(beside.filter(piece => !near.includes(piece)));
     beside = near;
   }
-  let style, theme;
+  let style, theme, night = false;
+  // The sky and the daylight of the style, or the dark of a level at night. This build of three has no lamps,
+  // so the dark is a fog that leaves only what is near to be seen. What the rabbit is after glows through it.
+  function light() {
+    scene.background.set(night ? 0x0a0e24 : style.sky);
+    scene.fog.color.set(night ? 0x0a0e24 : style.fog);
+    scene.fog.near = night ? 2 : 32;
+    scene.fog.far = night ? 18 : 93;
+    sun.intensity = night ? .5 : 2.15;
+    skyLight.intensity = night ? .9 : 1.78;
+    for (const item of [...carrots,finish,flag]) item.traverse(part => {
+      if (!part.material) return;
+      // A style may have given it a material of its own that cannot glow.
+      part.material.emissive?.copy(part.material.color).multiplyScalar(night ? .7 : 0);
+      part.material.fog = !night;
+      part.material.needsUpdate = true;
+    });
+  }
+  const prowlers = [];
   function setStyle(next) {
     if (style === next) return;
     style = next;
@@ -620,16 +672,29 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
       wagon.scale.setScalar(1.36);
     }
     if (wagon) wagon.visible = !!style.horseDrawn;
-    scene.background.set(style.sky);
-    scene.fog.color.set(style.fog);
+    light();
     sun.color.set(style.sunlight);
     skyLight.color.set(style.ambient);
     skyLight.groundColor.set(style.bounce);
     soil.color.setHex(style.soil ?? 0x7b5a3c);
     for (const body of bunnies) dressRabbit(body,style);
     for (const guest of guests.values()) dressRabbit(guest.body,style);
+    actors.remove(...prowlers.splice(0));
   }
   setStyle(styles[0]);
+
+  // The chasers of a level, as movement.js moves them. One that dozes lies flat, and one on the run bounds.
+  function showChasers(chasers, now) {
+    chasers.forEach(({at:[u,v],facing,mood},i) => {
+      const body = prowlers[i] ||= prowler(actors,style.chaser);
+      const pace = mood === 'chase' ? .016 : .008;
+      body.visible = true;
+      body.position.set(u,groundAt(u,v)+(mood === 'rest' ? 0 : Math.abs(Math.sin(now*pace+i))*(mood === 'chase' ? .1 : .03)),v);
+      body.rotation.y = facing;
+      body.scale.y = body.scale.x*(mood === 'rest' ? .62+.03*Math.sin(now*.002+i) : 1);
+    });
+    prowlers.forEach((body,i) => { if (i>=chasers.length) body.visible = false; });
+  }
 
   function nameTag(name) {
     const label = document.createElement('canvas'), context = label.getContext('2d');
@@ -669,6 +734,8 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
         group.add(tag);
         guest = {group,tag,body:lop(group,dark),dark,u,v,y:elevation,stride:0};
         dressRabbit(guest.body,style);
+        // The player's own best run is seen through.
+        if (id === 'ghost') guest.body.traverse(part => part.material && Object.assign(part.material,{transparent:true,opacity:.45}));
         guests.set(id,guest);
       }
       const du = u-guest.u, dv = v-guest.v, far = Math.hypot(du,dv), ease = far>4 ? 1 : .25;
@@ -829,6 +896,7 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
     });
     finish.visible = !!targets[0]?.returning && !flag.visible;
     if (finish.visible) finish.position.set(targets[0].point[0],groundAt(...targets[0].point)+.8+.08*Math.sin(now*.004),targets[0].point[1]);
+    for (const mark of marks.children) mark.position.y = groundAt(mark.position.x,mark.position.z)+mark.userData.rise;
     sun.position.set(u-24,terrain+42,v+16);
     sun.target.position.set(u,terrain,v);
     if (firstPerson) {
@@ -905,6 +973,12 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
   return {
     ...interior,
     setStyle,
+    setNight(on) {
+      if (night === on) return;
+      night = on;
+      light();
+    },
+    showChasers,
     playBoules,
     resetTouches,
     // For scripts/draw_map.js, which draws the 2D map.
@@ -921,7 +995,9 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
         if (!open && !mound) continue;
         const mark = new T.Mesh(open ? disc : sphere,open ? pit : soil);
         const wide = open ? (mound ? .44 : .3) : .56;
-        mark.position.set(u,groundAt(u,v)+floor+(open ? .02 : 0),v);
+        mark.position.set(u,0,v);
+        // Its height is set as it is drawn, since the ground in town may not have loaded yet.
+        mark.userData.rise = floor+(open ? .02 : 0);
         mark.scale.set(wide,open ? 1 : .3,wide);
         mark.name = open ? 'dig-hole' : 'dig-mound';
         marks.add(mark);

@@ -51,6 +51,76 @@ const townLevels = {
         inTown(30,123,3),inTown(10,126,4)], trail:true},
   ],
 };
+// Levels in town with `chasers`: where an animal dozes until a rabbit comes near, as in movement.js.
+// styles.js says what animal each style has.
+const chaseLevels = {
+  regular:[
+    {name:'Kirkens kat', task:'Byen: Find 5 gulerødder ved kirken. Pas på katten!',
+      start:inTown(-46.5,-113), goal:{point:inTown(-46.5,-113),place:'kirkens låge'},
+      points:[inTown(-34,-97),inTown(-60.5,-100),inTown(-20,-65),inTown(-57,-65),inTown(-75.5,-82)],
+      chasers:[inTown(-55,-67)]},
+  ],
+  manga:[
+    {name:'Rævenes mark', task:'Byen: Find 5 gulerødder på marken ved dojoen. Pas på rævene!',
+      start:inTown(-123,47), goal:{point:inTown(-123,47),place:'dojoen'},
+      points:[inTown(-150,51),inTown(-224,18),inTown(-200,-15),inTown(-218,90),inTown(-141,90)],
+      chasers:[inTown(-221,21),inTown(-203,-12)]},
+  ],
+  medieval:[
+    {name:'Vagthunden', task:'Byen: Find 5 gulerødder i klosterskolens gård. Pas på vagthunden!',
+      start:inTown(-6,127), goal:{point:inTown(-6,127),place:'klosterskolen'},
+      points:[inTown(-9,137),inTown(-34,133),inTown(-13,109),inTown(-21,98),inTown(25,124)],
+      chasers:[inTown(-16,106)]},
+  ],
+  moon:[
+    {name:'Robotten på vagt', task:'Byen: Snup 5 svævende gulerødder hos miniastronauterne. Pas på vagtrobotten!',
+      start:inTown(52,314), goal:{point:inTown(52,314),place:'miniastronauternes skilt'},
+      points:[inTown(72,325,3),inTown(80,334,4),inTown(78,297,3),inTown(98,339,3),inTown(100,332,4)],
+      chasers:[inTown(79,330)]},
+  ],
+};
+// Levels in town of other kinds, each with the places it has been tried on:
+// `buried` ones, where every carrot lies under a mound and is dug up,
+// `night` ones, in the dark with carrots that glow,
+// and ones with `hides` and no carrots, where the other rabbit sits at one of those places, a new one each time.
+const grounds = {
+  school:{start:inTown(-6,127), points:[inTown(-9,137),inTown(-34,133),inTown(-13,109),inTown(-21,98),inTown(25,124)]},
+  around:{start:inTown(-6,127),
+    points:[inTown(-34,133),inTown(-20,100),inTown(25,124),inTown(22,168),inTown(-20,183),inTown(-64,160),inTown(-72,130)]},
+  hall:{start:inTown(-123,47),
+    points:[inTown(-200,18),inTown(-196,50),inTown(-216,70),inTown(-140.3,62),inTown(-120,9),inTown(-110,28)]},
+  field:{start:inTown(-123,47), points:[inTown(-150,51),inTown(-224,18),inTown(-200,-15),inTown(-218,90),inTown(-141,90)]},
+  church:{start:inTown(-46.5,-113),
+    points:[inTown(-34,-97),inTown(-60.5,-100),inTown(-20,-65),inTown(-57,-65),inTown(-75.5,-82)]},
+  nursery:{start:inTown(52,314), points:[inTown(72,325),inTown(80,334),inTown(78,297),inTown(98,339),inTown(100,332)]},
+  centre:{start:inTown(-5,14),
+    points:[inTown(10,-20),inTown(28,-21),inTown(-22,9),inTown(-38,-10),inTown(-59.7,.8),inTown(4,-50)]},
+};
+const digLevel = (name, task, {start,points}, place) => ({name, task, start, goal:{point:start,place}, points, buried:true});
+const darkLevel = (name, task, {start,points}, place) => ({name, task, start, goal:{point:start,place}, points, night:true});
+const seekLevel = (name, task, {start,points}) => ({name, task, start, points:[], hides:points});
+const kindLevels = {
+  regular:[
+    digLevel('Skattejagt i børnehaven','Byen: Grav 5 gulerødder op i børnehaven.',grounds.nursery,'børnehavens skilt'),
+    darkLevel('Nattevandring','Byen: Find 6 lysende gulerødder i mørket.',grounds.centre,'forsamlingshuset'),
+    seekLevel('Gemmeleg','Byen: Den anden kanin har gemt sig ved skolen. Find den!',grounds.around),
+  ],
+  manga:[
+    digLevel('Skatten ved festhuset','Byen: Grav 6 gulerødder op omkring festhuset.',grounds.centre,'festhuset'),
+    darkLevel('Lanternenat','Byen: Find 5 lysende gulerødder ved templet i mørket.',grounds.church,'tempelporten'),
+    seekLevel('Ninjaens skjul','Byen: Den anden kanin har gemt sig ved dojoen. Find den!',grounds.field),
+  ],
+  medieval:[
+    digLevel('Troldenes skat','Byen: Grav 5 gulerødder op i troldehaven.',grounds.nursery,'troldehavens skilt'),
+    darkLevel('Nattevagten','Byen: Find 5 lysende gulerødder ved kirken i mørket.',grounds.church,'kirkens låge'),
+    seekLevel('Gemt for ridderne','Byen: Den anden kanin har gemt sig ved riddersalen. Find den!',grounds.hall),
+  ],
+  moon:[
+    digLevel('Månestøv','Byen: Grav 5 gulerødder op af månestøvet ved rumskolen.',grounds.school,'rumskolen'),
+    darkLevel('Månens bagside','Byen: Find 6 lysende gulerødder i mørket.',grounds.centre,'samlingskuplen'),
+    seekLevel('Rumgemmeleg','Byen: Den anden kanin har gemt sig ved stjernekirken. Find den!',grounds.church),
+  ],
+};
 // What there is to find in town, beside the finds of index.html at home. One with a `place` is found by coming
 // within `reach` of it, in the game's units. One with a `point` lies under a mound there and is dug up.
 // A style of styles.js can give any of them another icon, label and message.
@@ -72,7 +142,8 @@ const townFinds = [
 ];
 // Stars are saved by a level's number, so new ones go last. The home's own come from its home.js.
 const levelSets = Object.fromEntries(Object.entries(townLevels).map(([style,levels]) =>
-  [style,[...rabbitHome.levels[style],...levels,...(rabbitHome.lastLevels[style] || [])]]));
+  [style,[...rabbitHome.levels[style],...levels,...(rabbitHome.lastLevels[style] || []),...chaseLevels[style],
+    ...kindLevels[style]]]));
 const exploration = {name:'På opdagelse', points:[], explore:true};
 
 // The shortest way through a level, in straight lines from stop to stop. `cage` is where a level without a
@@ -100,8 +171,15 @@ function routeLength({start,points,goal,delivery,trail,capacity}, cage) {
 // A level can name its own as `par:[three,two]`.
 function parTimes(stage, cage) {
   if (stage.par) return stage.par;
-  // At the rabbit's pace outdoors, with a second for the hop to each carrot in the air.
-  const least = routeLength(stage,cage)/5.5 + stage.points.filter(point => point[2]).length;
+  if (stage.hides) {
+    // Straight to the hiding place furthest away, with as long again to look for it.
+    const far = Math.max(...stage.hides.map(point => Math.hypot(point[0]-stage.start[0],point[1]-stage.start[1])))/5.5;
+    return [Math.ceil(far*2+2),Math.ceil(far*3.5+4)];
+  }
+  // At the rabbit's pace outdoors, with a second for the hop to each carrot in the air,
+  // three to get around each chaser, and two to dig up each carrot that is buried.
+  const least = routeLength(stage,cage)/5.5 + stage.points.filter(point => point[2]).length + 3*(stage.chasers?.length || 0)
+    + (stage.buried ? 2*stage.points.length : 0);
   return [Math.ceil(least*1.5+2),Math.ceil(least*2.2+4)];
 }
 const starsFor = (stage, cage, time) => 3-parTimes(stage,cage).filter(par => time>par).length;

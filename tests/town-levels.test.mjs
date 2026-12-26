@@ -4,8 +4,9 @@ import {arrive,inTheAir,stand,useStyle} from './game.mjs';
 
 const stages = Object.entries(levelSets).flatMap(([style,list]) =>
   list.filter(stage => stage.start).map(stage => ({style,...stage})));
-const stopsOf = ({start,points,delivery,goal}) =>
-  [start,...points,...(delivery ? [delivery.point] : []),goal?.point || home];
+// A level of hide-and-seek ends at a hiding place, which can be any of them.
+const stopsOf = ({start,points,delivery,goal,hides}) => hides ? hides.flatMap(hide => [start,hide])
+  : [start,...points,...(delivery ? [delivery.point] : []),goal?.point || home];
 
 // The open ground under every level and find, noted down once, as the styles share it.
 const step = 1/3, margin = 40, all = [...stages.flatMap(stopsOf),...townFinds.map(find => find.place || find.point)];
@@ -58,7 +59,28 @@ function caught([u,v,up]) {
 }
 
 test('every style has levels in town',() => {
-  assert.deepEqual(Object.values(levelSets).map(list => list.filter(stage => stage.start).length),[2,3,3,3]);
+  assert.deepEqual(Object.values(levelSets).map(list => list.filter(stage => stage.start).length),[6,7,7,7]);
+  for (const list of Object.values(levelSets)) for (const kind of ['chasers','buried','night','hides'])
+    assert.equal(list.filter(stage => stage[kind]).length,1,kind);
+});
+
+// The rabbit stands on a mound to dig, and a mound with a find under it is another thing.
+test('a buried carrot lies on the ground, away from the finds',() => {
+  const mounds = townFinds.filter(find => find.point);
+  for (const stage of stages.filter(stage => stage.buried)) for (const point of stage.points) {
+    assert.ok(!point[2],`${stage.name}: ${point}`);
+    assert.ok(mounds.every(find => Math.hypot(find.point[0]-point[0],find.point[1]-point[1])>2),`${stage.name}: ${point}`);
+  }
+});
+
+// A chaser dozes on open ground, far enough from the start not to see the rabbit there, and near a carrot.
+for (const stage of stages.filter(stage => stage.chasers)) test(`the chasers have a post: ${stage.style}, ${stage.name}`,() => {
+  const far = (a,b) => Math.hypot(a[0]-b[0],a[1]-b[1]);
+  for (const post of stage.chasers) {
+    assert.ok(connected(stage.start,post),`no way to ${post}`);
+    assert.ok(far(post,stage.start)>chase.leash,`too near the start: ${post}`);
+    assert.ok(stage.points.some(point => far(post,point)<chase.sight),`nothing to guard: ${post}`);
+  }
 });
 
 for (const stage of stages) test(`every town level can be finished: ${stage.style}, ${stage.name}`,async () => {

@@ -83,7 +83,7 @@ def test_the_town_has_places_to_find_and_things_to_dig_up(game):
     expect(goal).to_have_text("Fund 1 / 30")
 
     game.evaluate("position = finds.find(find => find.key === 'chalk').point.slice(); elevation = velocity = 0")
-    for _ in range(3):
+    for _ in range(2):
         expect(game.locator("#dig")).to_be_visible()
         game.evaluate("digReady = 0")
         game.keyboard.press("g")
@@ -104,7 +104,7 @@ def test_a_faster_time_gives_more_stars_and_an_old_save_gets_its_own(page, url):
     expect(stages.nth(0).locator(".stars")).to_have_text("★☆☆")
     expect(stages.nth(1).locator(".stars")).to_have_text("★★★")
     expect(stages.nth(2).locator(".stars")).to_have_text("★☆☆")
-    expect(page.locator("#progress")).to_contain_text("5 / 21 ★")
+    expect(page.locator("#progress")).to_contain_text("5 / 33 ★")
     three, two = page.evaluate("parTimes(missions[0],home)")
     expect(stages.nth(0)).to_contain_text(f"★★ på højst {two} s")
     assert page.evaluate("duration()") == 5
@@ -119,7 +119,7 @@ def test_a_faster_time_gives_more_stars_and_an_old_save_gets_its_own(page, url):
     expect(page.locator("#awards")).to_have_text("★☆☆")
     page.locator("#all-levels").click()
     expect(stages.nth(0).locator(".stars")).to_have_text("★★★")
-    expect(page.locator("#progress")).to_contain_text("7 / 21 ★")
+    expect(page.locator("#progress")).to_contain_text("7 / 33 ★")
 
 
 # Counts the notes the page starts, since nothing in a test can listen.
@@ -132,6 +132,136 @@ AudioContext.prototype.createOscillator = function() {
 };
 """
 NEXT_CARROT = "[u,v,up=0] = targets[0].point; position = [u,v]; elevation = up"
+
+
+def test_a_chaser_sends_a_caught_rabbit_back_to_its_last_carrot(game):
+    page = game
+    page.locator(".choice").first.click()
+    page.evaluate("startMission(missions.findIndex(stage => stage.chasers))")
+    page.wait_for_function("cell(position) > 0")
+    expect(page.locator(".chaser")).to_have_count(1)
+    expect(page.locator(".chaser")).to_have_text("🐈")
+
+    # The cat dozes while the rabbit takes a carrot out of its sight.
+    page.evaluate(f"started = true; {NEXT_CARROT}")
+    page.wait_for_function("collected === 1")
+    assert page.evaluate("chasers[0].mood") == "rest"
+    page.evaluate("spot = position; position = [chasers[0].at[0]+2,chasers[0].at[1]]")
+    expect(page.locator("#discovery")).to_contain_text("Katten har set dig")
+    expect(page.locator(".chaser")).to_have_class("chaser awake")
+
+    expect(page.locator("#discovery")).to_contain_text("Katten fangede dig! Tilbage til den sidste gulerod.")
+    assert page.evaluate("Math.hypot(position[0]-spot[0],position[1]-spot[1]) < .1 && collected === 1")
+    assert page.evaluate("chasers[0].mood") == "back"
+
+    # No cat is left on the map of a level without one.
+    page.evaluate("startMission(0)")
+    expect(page.locator(".chaser")).to_have_count(0)
+
+
+START = "startMission(missions.findIndex(stage => stage.%s))"
+# How many mounds or holes the 3D world shows.
+MARKS = "(name => { let count = 0; world.stage.actors.traverse(part => { count += part.name === name; }); return count; })('%s')"
+
+
+def test_a_buried_carrot_is_dug_up(game):
+    page = game
+    page.locator(".choice").first.click()
+    page.evaluate(START % "buried")
+    page.wait_for_function("cell(position) > 0")
+    expect(page.locator("#goal")).to_have_text("Grav 5 gulerødder op")
+    expect(page.locator(".target.buried")).to_have_count(5)
+    mounds = page.evaluate(MARKS % "dig-mound")
+    assert mounds >= 5
+
+    # Standing on the mound takes nothing. Two scoops do, for Snefnug.
+    page.evaluate(f"started = true; {NEXT_CARROT}")
+    expect(page.locator("#dig")).to_be_visible()
+    assert page.evaluate("collected") == 0
+    holes = page.evaluate(MARKS % "dig-hole")
+    page.evaluate("digReady = 0; scoop()")
+    assert page.evaluate("collected") == 0
+    page.evaluate("digReady = 0; scoop()")
+    expect(page.locator("#count")).to_have_text("1 / 5")
+    expect(page.locator(".target.buried")).to_have_count(4)
+    assert page.evaluate(MARKS % "dig-mound") == mounds - 1
+    assert page.evaluate(MARKS % "dig-hole") == holes + 1
+
+    # Stormy needs a third, and waits longer between them.
+    page.evaluate(f"rabbit = 'Stormy'; {NEXT_CARROT}")
+    expect(page.locator("#dig")).to_be_visible()
+    for _ in range(2):
+        page.evaluate("digReady = 0; scoop()")
+    assert page.evaluate("collected") == 1
+    assert page.evaluate("digReady - performance.now()") > 400
+    page.evaluate("digReady = 0; scoop()")
+    expect(page.locator("#count")).to_have_text("2 / 5")
+    page.evaluate(f"rabbit = 'Snefnug'; {NEXT_CARROT}")
+    expect(page.locator("#dig")).to_be_visible()
+    page.evaluate("digReady = 0; scoop()")
+    assert 0 < page.evaluate("digReady - performance.now()") < 400
+
+
+def test_a_night_level_is_dark_until_the_next_level(game):
+    page = game
+    page.locator(".choice").first.click()
+    sky = "world.stage.scene.background.getHex()"
+    day = page.evaluate(sky)
+    page.evaluate(START % "night")
+    page.wait_for_function("cell(position) > 0")
+    expect(page.locator("#game.night")).to_be_visible()
+    assert page.evaluate(sky) != day
+    # The map shows a carrot only when the rabbit is near it.
+    page.keyboard.press("m")
+    expect(page.locator(".target.unseen")).to_have_count(6)
+    page.evaluate("[u,v] = targets[0].point; position = [u+3,v]")
+    expect(page.locator(".target.unseen")).to_have_count(5)
+
+    page.evaluate("startMission(0)")
+    expect(page.locator("#game.night")).to_have_count(0)
+    assert page.evaluate(sky) == day
+
+
+def test_the_other_rabbit_hides_and_is_found(game):
+    page = game
+    page.locator(".choice").first.click()
+    page.evaluate(START % "hides")
+    page.wait_for_function("cell(position) > 0")
+    expect(page.locator("#goal")).to_have_text("Find Stormy!")
+    expect(page.locator("#tally")).not_to_be_visible()
+    assert page.evaluate("mission.hides.includes(hide)")
+
+    # Half the way there it is warmer, and next to the place it is found.
+    page.evaluate("started = true; position = [(position[0]+hide[0])/2,(position[1]+hide[1])/2]")
+    page.wait_for_function("cell(position) > 0")
+    expect(page.locator("#goal")).to_contain_text("Varmere!", timeout=10000)
+    page.evaluate("position = [hide[0]+.5,hide[1]]; elevation = velocity = 0")
+    expect(page.locator("#congrats")).to_have_text("Snefnug fandt Stormy!")
+    assert page.evaluate("records[level].stars") == 1
+
+
+def test_the_best_run_comes_back_as_a_ghost(game):
+    page = game
+    page.locator(".choice").first.click()
+    page.locator("#missions button").first.click()
+    assert page.evaluate("ghostNow().length") == 0
+    page.evaluate("started = true")
+    for carrot in range(3):
+        page.evaluate(NEXT_CARROT)
+        page.wait_for_function(f"collected === {carrot + 1}")
+    page.evaluate("position = home.slice(); elevation = 0")
+    expect(page.locator("#result")).to_be_visible()
+
+    page.locator("#retry").click()
+    assert page.evaluate("ghost.trace.length > 1 && ghost.time === records[0].Snefnug")
+    assert page.evaluate("ghostNow().length") == 0
+    page.evaluate("started = true")
+    page.wait_for_function("ghostNow()[0]?.name.endsWith(' s')")
+    expect(page.locator(".peer")).to_have_count(1)
+    # The other rabbit has no best run of the level yet.
+    page.evaluate("rabbit = 'Stormy'; startMission(0); started = true")
+    page.wait_for_function("elapsed > 0")
+    assert page.evaluate("ghostNow().length") == 0
 
 
 def test_a_carrot_is_heard_until_the_sound_is_turned_off(page, url):

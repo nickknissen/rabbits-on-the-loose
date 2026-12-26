@@ -5,11 +5,14 @@ export const styles = [
   {
     id:'regular', label:'Almindelig', filter:'none',
     sky:0xace1fc, fog:0xbee8ff, sunlight:0xffebcc, ambient:0xfffaff, bounce:0xffe6cc,
+    // The chaser of levels.js: its name in a message, its mark on the map and its look in world.js.
+    chaser:{name:'Katten', icon:'🐈', fur:0xd9883a, patch:0xfff1dc, eye:0x3d7a35},
   },
   {
     id:'manga', label:'Manga', filter:'none',
     sky:0xcdeeff, fog:0xcdeeff, sunlight:0xffffff, ambient:0xffffff, bounce:0xb9c4ee,
     decorate:festivalDress,
+    chaser:{name:'Ræven', icon:'🦊', fur:0xe8642a, patch:0xfff6eb, tail:'bushy'},
     map:'map-manga.webp',
     finds:{
       ball:{icon:'🎐',label:'et bortkommet vindspil'},
@@ -31,6 +34,7 @@ export const styles = [
     id:'medieval', label:'Middelalder', filter:'sepia(.38) contrast(1.08)',
     sky:0xffcd86, fog:0xffdda3, sunlight:0xffc270, ambient:0xffe4bc, bounce:0xb78a78,
     decorate:royalCrown,
+    chaser:{name:'Vagthunden', icon:'🐕', fur:0x8a5a34, patch:0x5a3a24, ears:'floppy'},
     horseDrawn:true,
     medievalStreets:true,
     map:'map-medieval.webp',
@@ -55,6 +59,7 @@ export const styles = [
     id:'moon', label:'Månebase', filter:'none',
     sky:0x6f5fc0, fog:0x6f5fc0, sunlight:0xffffff, ambient:0xe6e4ff, bounce:0x8d86d8,
     decorate:spaceSuit,
+    chaser:{name:'Vagtrobotten', icon:'🤖', fur:0xd8dcf4, patch:0x7f86c9, eye:0xff4a3a, robot:true},
     // A hop rises 5.3 units and lasts 2.7 seconds. `leap` is the speed off the trampoline.
     gravity:6, leap:12,
     gait:{pace:.5,lift:.3},
