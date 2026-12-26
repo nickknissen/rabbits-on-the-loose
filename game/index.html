@@ -1552,6 +1552,7 @@
       sound.drop();
       tips.push('Godt løbet! Prøv igen, så går det nok bedre.');
     }
+    payCarrots(won);
     result.hidden = false;
     document.querySelector('#congrats').textContent = won ? rabbit + ' vandt ' + collected + '–' + rival.taken + '!'
       : name + ' vandt ' + rival.taken + '–' + collected;
@@ -1891,9 +1892,7 @@
     let saved = true;
     try { localStorage.setItem(storageKey(styleId),JSON.stringify(records)); }
     catch (error) { saved = false; }
-    closet.carrots += carrotsFor(mission);
-    keepCloset();
-    document.querySelector('#pay span').textContent = '+' + carrotsFor(mission) + ' · Du har ' + closet.carrots + ' til garderoben';
+    payCarrots(true);
     result.hidden = false;
     const binky = !canvas.hidden && !!world?.binky();
     result.classList.toggle('finale',binky);
@@ -1918,6 +1917,15 @@
   function keepCloset() {
     try { localStorage.setItem(closetKey,JSON.stringify(closet)); }
     catch (error) { /* Kept until the page closes. */ }
+  }
+  // A finished level or a won race pays into the purse, and the result says so.
+  function payCarrots(earned) {
+    const pay = document.querySelector('#pay');
+    pay.hidden = !earned;
+    if (!earned) return;
+    closet.carrots += carrotsFor(mission);
+    keepCloset();
+    pay.lastElementChild.textContent = '+' + carrotsFor(mission) + ' · Du har ' + closet.carrots + ' til garderoben';
   }
   const outfit = name => Object.values(closet.worn[name]).map(wearable);
   function dressRabbits() {
