@@ -21,13 +21,19 @@ jobs:
   browser:
     # Playwright 1.60 has no browsers for the Ubuntu after this one.
     runs-on: ubuntu-24.04
+    strategy:
+      # Both parts report, so one failure does not hide another.
+      fail-fast: false
+      matrix:
+        tests: [test_controls.py, test_game.py test_world.py]
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: false
       - run: uvx --from playwright==1.60 playwright install --with-deps chromium
-      - run: uvx --with playwright==1.60 --with pytest-playwright pytest tests/browser
+      - run: uvx --with playwright==1.60 --with pytest-playwright pytest ${{ matrix.tests }}
+        working-directory: tests/browser
 
   publish:
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'

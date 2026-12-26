@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {setImmediate} from 'node:timers/promises';
 import vm from 'node:vm';
 
-const root = new URL('../game/',import.meta.url);
+export const root = new URL('../game/',import.meta.url);
 const json = async url => JSON.parse(await readFile(url,'utf8'));
 export const load = name => json(new URL(name,root));
 

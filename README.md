@@ -36,6 +36,9 @@ uvx --from playwright==1.60 playwright install chromium
 uvx --with playwright==1.60 --with pytest-playwright pytest tests/browser
 ```
 
+Test what stops or carries the rabbit in `tests/*.test.mjs`, and only what needs the page or the 3D world in
+`tests/browser/`. The tests play in the made-up home. Give a place in town with `inTown`, never in units from a home.
+
 ## Licence
 
 The code is under the MIT licence in `LICENSE`. The town is made from Danish public data under CC BY 4.0; see
