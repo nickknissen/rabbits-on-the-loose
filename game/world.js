@@ -628,7 +628,24 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
     clearView(beside.filter(piece => !near.includes(piece)));
     beside = near;
   }
-  let style, theme;
+  let style, theme, night = false;
+  // The sky and the daylight of the style, or the dark of a level at night. This build of three has no lamps,
+  // so the dark is a fog that leaves only what is near to be seen. What the rabbit is after glows through it.
+  function light() {
+    scene.background.set(night ? 0x0a0e24 : style.sky);
+    scene.fog.color.set(night ? 0x0a0e24 : style.fog);
+    scene.fog.near = night ? 2 : 32;
+    scene.fog.far = night ? 18 : 93;
+    sun.intensity = night ? .5 : 2.15;
+    skyLight.intensity = night ? .9 : 1.78;
+    for (const item of [...carrots,finish,flag]) item.traverse(part => {
+      if (!part.material) return;
+      // A style may have given it a material of its own that cannot glow.
+      part.material.emissive?.copy(part.material.color).multiplyScalar(night ? .7 : 0);
+      part.material.fog = !night;
+      part.material.needsUpdate = true;
+    });
+  }
   const prowlers = [];
   function setStyle(next) {
     if (style === next) return;
@@ -655,8 +672,7 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
       wagon.scale.setScalar(1.36);
     }
     if (wagon) wagon.visible = !!style.horseDrawn;
-    scene.background.set(style.sky);
-    scene.fog.color.set(style.fog);
+    light();
     sun.color.set(style.sunlight);
     skyLight.color.set(style.ambient);
     skyLight.groundColor.set(style.bounce);
@@ -718,6 +734,8 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
         group.add(tag);
         guest = {group,tag,body:lop(group,dark),dark,u,v,y:elevation,stride:0};
         dressRabbit(guest.body,style);
+        // The player's own best run is seen through.
+        if (id === 'ghost') guest.body.traverse(part => part.material && Object.assign(part.material,{transparent:true,opacity:.45}));
         guests.set(id,guest);
       }
       const du = u-guest.u, dv = v-guest.v, far = Math.hypot(du,dv), ease = far>4 ? 1 : .25;
@@ -878,6 +896,7 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
     });
     finish.visible = !!targets[0]?.returning && !flag.visible;
     if (finish.visible) finish.position.set(targets[0].point[0],groundAt(...targets[0].point)+.8+.08*Math.sin(now*.004),targets[0].point[1]);
+    for (const mark of marks.children) mark.position.y = groundAt(mark.position.x,mark.position.z)+mark.userData.rise;
     sun.position.set(u-24,terrain+42,v+16);
     sun.target.position.set(u,terrain,v);
     if (firstPerson) {
@@ -954,6 +973,11 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
   return {
     ...interior,
     setStyle,
+    setNight(on) {
+      if (night === on) return;
+      night = on;
+      light();
+    },
     showChasers,
     playBoules,
     resetTouches,
@@ -971,7 +995,9 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
         if (!open && !mound) continue;
         const mark = new T.Mesh(open ? disc : sphere,open ? pit : soil);
         const wide = open ? (mound ? .44 : .3) : .56;
-        mark.position.set(u,groundAt(u,v)+floor+(open ? .02 : 0),v);
+        mark.position.set(u,0,v);
+        // Its height is set as it is drawn, since the ground in town may not have loaded yet.
+        mark.userData.rise = floor+(open ? .02 : 0);
         mark.scale.set(wide,open ? 1 : .3,wide);
         mark.name = open ? 'dig-hole' : 'dig-mound';
         marks.add(mark);

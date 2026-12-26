@@ -66,6 +66,10 @@ test('a faster time gives more stars',() => {
   // A second more for a carrot in the air.
   assert.deepEqual(parTimes({points:[[27.5,0,3]]},cage),[19,29]);
   assert.deepEqual(parTimes({...stage,par:[5,9]},cage),[5,9]);
+  // Two seconds more to dig up a carrot.
+  assert.deepEqual(parTimes({...stage,buried:true},cage),[20,31]);
+  // Hide-and-seek is timed by the hiding place furthest away: five seconds off here.
+  assert.deepEqual(parTimes({start:[0,0],points:[],hides:[[11,0],[0,-27.5]]},cage),[12,22]);
   for (const stage of Object.values(levelSets).flat()) {
     const [three,two] = parTimes(stage,home);
     assert.ok(three>5 && three<two && two<300,stage.name);

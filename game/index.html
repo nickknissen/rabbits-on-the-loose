@@ -417,6 +417,17 @@
     background: #7b5a3c;
     border: 2px solid #fff3cb;
   }
+  /* A carrot under the ground: a mound with its top sticking out. */
+  .target.buried { background: radial-gradient(#7b5a3c 40%, #fff3cb 41% 47%, transparent 48%); }
+  .target.buried img { width: 42%; translate: 0 -45%; animation: none; }
+  /* What the map does not show: far off in the dark, or a hiding place, until the wayfinder points it out. */
+  .target.unseen:not(.nearest) { opacity: 0; }
+  #game.night #board::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: #0a0e24b8;
+  }
   .chaser {
     position: absolute;
     transform: translate(-50%, -50%);
@@ -969,8 +980,11 @@
   let digReady = 0;
   function markDigs() {
     // Those in town lie on the ground, which may not have loaded yet.
-    world?.markDigs(buried.map(find => ({point:find.point, floor:atHome(find.point) ? floors[cell(find.point)] : 0,
-      open:found.has(find.key), mound:!find.sand})));
+    world?.markDigs([...buried.map(find => ({point:find.point, floor:atHome(find.point) ? floors[cell(find.point)] : 0,
+      open:found.has(find.key), mound:!find.sand})),
+      // The carrots of a level where they are dug up.
+      ...(!game.hidden && mission.buried ? mission.points : []).map(point =>
+        ({point, floor:0, open:!remainingPoints.includes(point), mound:true}))]);
     for (const marker of board.querySelectorAll('.mound')) marker.remove();
     for (const find of buried) {
       if (find.sand || found.has(find.key)) continue;
@@ -989,6 +1003,8 @@
     const sand = playFloors[cell(position)];
     if (near(sandbox,.95) && sand>.1 && sand<.26)
       return {sand:true, find:buried.find(find => find.sand && hidden(find) && near(find.point,.42))};
+    const carrot = mission.buried && targets.find(item => !item.returning && near(item.point,.7));
+    if (carrot) return {carrot};
     const find = buried.find(find => !find.sand && hidden(find) && near(find.point,.7));
     return find ? {find} : null;
   }
@@ -1000,7 +1016,14 @@
     world?.scatter(position,terrainAt(...position)+elevation,site.sand);
     sound.dig(site.sand);
     if (!canvas.hidden) canvas.focus({preventScroll:true});
-    const {find} = site;
+    const {find,carrot} = site;
+    if (carrot) {
+      const key = 'carrot ' + mission.points.indexOf(carrot.point);
+      scoops.set(key,(scoops.get(key) || 0)+1);
+      if (scoops.get(key)<3) return announce('Der er noget hernede! Grav videre …');
+      if (walkable[cell(position)]) refuge = position;
+      return take(carrot.point);
+    }
     if (!find) {
       return announce(buried.some(other => other.sand && !found.has(other.key))
         ? 'Kun sand her. Prøv et andet sted!' : medievalStreets ? 'Alle skatte er gravet op!' : 'Sandkassen er tømt for skatte.');
@@ -1228,6 +1251,7 @@
     } else {
       marker.innerHTML = '<img width="80%" src="carrot.svg" alt="">';
     }
+    if (mission.buried && !returning) marker.classList.add('buried');
     if (point[2]) {
       marker.classList.add('raised');
       marker.setAttribute('aria-label', 'Gulerod ' + (index + 1) + ', højt oppe');
@@ -1246,13 +1270,59 @@
     targets = [];
   }
 
+  // In a level of hide-and-seek the other rabbit sits at `hide`, one of the level's hiding places.
+  // `warmth` is how far away it was at the last hint, and `hinted` when that was.
+  let hide, warmth, hinted;
+  const otherRabbit = () => rabbit === 'Stormy' ? 'Snefnug' : 'Stormy';
   function showCarrots() {
+    if (mission.hides) {
+      // The place is a target like a carrot, so the wayfinder leads to it, but the map does not give it away.
+      targets = [Object.assign(target(hide,0),{hider:true})];
+      targets[0].marker.classList.add('unseen');
+      targets[0].marker.setAttribute('aria-label',otherRabbit() + 's gemmested');
+      return void (goal.textContent = 'Find ' + otherRabbit() + '!');
+    }
     const points = mission.trail ? remainingPoints.slice(0,1) : remainingPoints;
     targets = points.map(point => target(point,mission.points.indexOf(point)));
     if (mission.explore) return showFinds();
     goal.textContent = mission.trail ? 'Følg spor ' + (collected+1) + ' af ' + mission.points.length
       : mission.capacity ? 'Fyld kurven · ' + (collected%mission.capacity) + ' / 3'
+      : mission.buried ? 'Grav ' + mission.points.length + ' gulerødder op'
       : 'Find ' + mission.points.length + ' gulerødder';
+  }
+  // Every other second on the way: whether the rabbit has come nearer to the one that hides.
+  function hint() {
+    if (!mission.hides || elapsed<hinted+2) return;
+    const far = Math.hypot(hide[0]-position[0],hide[1]-position[1]);
+    const text = far<8 ? 'Brændende varm! 🔥🔥' : far<warmth-1 ? 'Varmere! 🔥' : far>warmth+1 ? 'Koldere! ❄️' : null;
+    hinted = elapsed;
+    warmth = far;
+    if (text) goal.textContent = 'Find ' + otherRabbit() + ' · ' + text;
+  }
+  // The best run of this level by this rabbit, saved as {time, trace}: where it was every fifth of a second.
+  // `trace` is the same of the run that is on.
+  let ghost, trace;
+  const ghostKey = () => 'rabbit-ghost-v1-' + rabbitHost.account + '-' + styleId + '-' + level + '-' + rabbit;
+  function loadGhost() {
+    trace = [];
+    ghost = null;
+    if (mission.explore || mission.hides) return;
+    try {
+      const saved = JSON.parse(localStorage.getItem(ghostKey()));
+      if (Number.isFinite(saved?.time) && Array.isArray(saved.trace) && saved.trace.every(spot => spot?.length === 3)) ghost = saved;
+    } catch (error) { /* Play without it. */ }
+  }
+  function keepGhost() {
+    if (mission.hides || (ghost && ghost.time<=elapsed)) return;
+    try { localStorage.setItem(ghostKey(),JSON.stringify({time:elapsed,trace})); }
+    catch (error) { /* The run is remembered by its time alone. */ }
+  }
+  // The rabbit of the best run where it was at this time, as one of the other players, or nothing before the start.
+  function ghostNow() {
+    if (!ghost || !started) return [];
+    const at = Math.min(ghost.trace.length-1,elapsed*5), a = ghost.trace[Math.floor(at)], b = ghost.trace[Math.ceil(at)];
+    const [u,v,up] = a.map((value,i) => value+(b[i]-value)*(at%1));
+    return [{id:'ghost', name:seconds(ghost.time), point:[u,v], elevation:up, dark:rabbit === 'Stormy'}];
   }
 
   function goHome() {
@@ -1280,6 +1350,9 @@
       else finishMission();
       return;
     }
+    if (item.hider) return finishMission();
+    // A buried one is dug up, in scoop.
+    if (mission.buried) return;
     if (walkable[cell(position)]) refuge = position;
     take(item.point);
   }
@@ -1293,6 +1366,7 @@
     }
     remainingPoints.splice(remainingPoints.indexOf(point),1);
     collected++;
+    if (mission.buried) markDigs();
     sound.carrot(collected-1);
     if (!remainingPoints.length || (mission.capacity && collected%mission.capacity===0)) sound.full();
     score();
@@ -1379,7 +1453,10 @@
     }
     if ((steering || manual) && !waiting) started = true;
     const dt = document.hidden ? 0 : Math.max(0, Math.min(.12,(now-lastTime)/1000));
-    if (started && !mission.explore) elapsed += dt;
+    if (started && !mission.explore) {
+      if (elapsed>=trace.length/5) trace.push([position[0],position[1],elevation].map(value => Math.round(value*100)/100));
+      elapsed += dt;
+    }
     powerLeft = Math.max(0,powerLeft-dt);
     if (recharge>0 && recharge<=dt) sound.ready();
     recharge = Math.max(0,recharge-dt);
@@ -1425,11 +1502,20 @@
     shareProgress(others);
     party?.share({point:position, elevation, dark:rabbit === 'Stormy', style:styleId, level, found:[...found],
       taken:mission.points.flatMap((point,i) => remainingPoints.includes(point) ? [] : [i])});
-    showPeers(others);
+    const best = ghostNow();
+    showPeers([...others,...best]);
     // They wait with the clock, until the rabbit sets off.
     moveChasers(others,started && !waiting ? dt : 0);
+    hint();
+    // At night the map shows only what is near the rabbit.
+    if (mission.night) for (const item of targets)
+      item.marker.classList.toggle('unseen',!item.returning && Math.hypot(item.point[0]-position[0],item.point[1]-position[1])>14);
     if (!canvas.hidden) {
-      world.draw(now, position, rabbit === 'Stormy', targets, powerLeft>0, elevation, flying ? 0 : floorAt(position), others, flying);
+      // Carrots under the ground and the hiding place are not drawn as carrots. The one that hides is a rabbit there.
+      const seen = mission.buried || mission.hides ? targets.filter(item => item.returning) : targets;
+      const hider = mission.hides ? [{id:'hider', name:otherRabbit(), point:hide, elevation:0, dark:rabbit !== 'Stormy'}] : [];
+      world.draw(now, position, rabbit === 'Stormy', seen, powerLeft>0, elevation, flying ? 0 : floorAt(position),
+        [...others,...best,...hider], flying);
     }
     frame = requestAnimationFrame(tick);
   }
@@ -1499,12 +1585,14 @@
     levels.hidden = true;
     result.hidden = true;
     game.hidden = false;
-    game.classList.toggle('exploring',!!mission.explore);
+    // Neither exploring nor hide-and-seek has carrots to count.
+    game.classList.toggle('exploring',!!(mission.explore || mission.hides));
+    game.classList.toggle('night',!!mission.night);
+    world?.setNight(!!mission.night);
     dig.hidden = true;
     scoops.clear();
-    markDigs();
     window.scrollTo(0,0);
-    world?.reset(mission.start,mission.points[0]);
+    world?.reset(mission.points[0] && mission.start,mission.points[0]);
     discoveries.clear();
     clearTimeout(discoveryTimer);
     discovery.hidden = true;
@@ -1519,7 +1607,14 @@
     followMap();
     place(player, position);
     remainingPoints = mission.points.slice();
+    markDigs();
     postChasers();
+    loadGhost();
+    if (mission.hides) {
+      hide = mission.hides[Math.floor(Math.random()*mission.hides.length)];
+      warmth = Math.hypot(hide[0]-position[0],hide[1]-position[1]);
+      hinted = 0;
+    }
     showCarrots();
     score();
     refreshHud();
@@ -1537,13 +1632,17 @@
     record.stars = 1;
     const earned = joinedLate ? 1 : starsFor(mission,home,elapsed);
     // A round joined after others had begun it earns the star, but its short clock is no record.
-    if (!joinedLate) record[rabbit] = Math.min(best || Infinity,elapsed);
+    if (!joinedLate) {
+      record[rabbit] = Math.min(best || Infinity,elapsed);
+      keepGhost();
+    }
     records[level] = record;
     let saved = true;
     try { localStorage.setItem(storageKey(styleId),JSON.stringify(records)); }
     catch (error) { saved = false; }
     result.hidden = false;
-    document.querySelector('#congrats').textContent = rabbit + (mission.goal ? ' er i mål!' : ' er hjemme!');
+    document.querySelector('#congrats').textContent = rabbit
+      + (mission.hides ? ' fandt ' + otherRabbit() + '!' : mission.goal ? ' er i mål!' : ' er hjemme!');
     document.querySelector('#awards').textContent = stars(earned);
     document.querySelector('#summary').textContent = mission.name + ' · ' + seconds(elapsed)
       + (joinedLate ? '' : best && elapsed<best ? ' · Ny rekord!' : ' · Bedste tid ' + seconds(record[rabbit]));
@@ -1660,10 +1759,11 @@
     if (!game.hidden && !walkable[cell(position)]) position = mission.start || home;
     world = await createWorld(canvas, files);
     world?.setStyle(selected);
+    world?.setNight(!game.hidden && !!mission.night);
     if (world) markDigs();
     if (world && !game.hidden && started) toggle.hidden = false;
     if (world && !game.hidden && !started) {
-      world.reset(mission.start,mission.points[0]);
+      world.reset(mission.points[0] && mission.start,mission.points[0]);
       view3D(true);
     }
   } catch (error) {
