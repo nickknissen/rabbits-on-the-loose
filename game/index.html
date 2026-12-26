@@ -417,6 +417,18 @@
     background: #7b5a3c;
     border: 2px solid #fff3cb;
   }
+  .chaser {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    font-size: 17px;
+    line-height: 1;
+    pointer-events: none;
+    opacity: .75;
+  }
+  .chaser.awake {
+    opacity: 1;
+    filter: drop-shadow(0 0 4px #e5342b);
+  }
   .peer {
     position: absolute;
     transform: translate(-50%, -75%);
@@ -916,6 +928,42 @@
     }
   }
 
+  // The chasers of a level, moved by movement.js. `chaserKind` is the style's, from styles.js.
+  // A caught rabbit goes back to `refuge`: where it last took a carrot, or else where the level began.
+  let chasers = [], chaserKind = {}, refuge;
+  function postChasers() {
+    for (const chaser of chasers) chaser.marker.remove();
+    chasers = (mission.chasers || []).map(post => {
+      const marker = document.createElement('div');
+      marker.className = 'chaser';
+      marker.textContent = chaserKind.icon;
+      board.append(marker);
+      return Object.assign(newChaser(post),{marker});
+    });
+    refuge = null;
+  }
+  function moveChasers(others, dt) {
+    const rabbits = [{point:position,elevation},...others.filter(other => other.style === styleId && other.level === level)];
+    for (const chaser of chasers) {
+      const event = dt ? advanceChaser(chaser,rabbits,dt) : null;
+      if (event === 'seen') {
+        announce(chaserKind.name + ' har set dig! Løb!');
+        sound.alarm();
+      }
+      if (event === 'caught') {
+        announce(chaserKind.name + ' fangede dig! Tilbage til ' + (refuge ? 'den sidste gulerod.' : 'start.'));
+        sound.caught();
+        position = (refuge || mission.start || home).slice(0,2);
+        elevation = velocity = 0;
+        leaping = false;
+        elevation = floorAt(position);
+      }
+      chaser.marker.classList.toggle('awake',chaser.mood === 'chase');
+      place(chaser.marker,chaser.at);
+    }
+    if (!canvas.hidden) world.showChasers(chasers,performance.now());
+  }
+
   const dig = document.querySelector('#dig');
   const scoops = new Map();
   let digReady = 0;
@@ -1232,6 +1280,7 @@
       else finishMission();
       return;
     }
+    if (walkable[cell(position)]) refuge = position;
     take(item.point);
   }
 
@@ -1377,6 +1426,8 @@
     party?.share({point:position, elevation, dark:rabbit === 'Stormy', style:styleId, level, found:[...found],
       taken:mission.points.flatMap((point,i) => remainingPoints.includes(point) ? [] : [i])});
     showPeers(others);
+    // They wait with the clock, until the rabbit sets off.
+    moveChasers(others,started && !waiting ? dt : 0);
     if (!canvas.hidden) {
       world.draw(now, position, rabbit === 'Stormy', targets, powerLeft>0, elevation, flying ? 0 : floorAt(position), others, flying);
     }
@@ -1468,6 +1519,7 @@
     followMap();
     place(player, position);
     remainingPoints = mission.points.slice();
+    postChasers();
     showCarrots();
     score();
     refreshHud();
@@ -1573,6 +1625,7 @@
       ? 'Grav efter skatte ved vagttårnet, og led efter jordbunker. Der er også fund i byen.'
       : 'Grav i sandkassen, og led efter jordbunker. Der er også fund i byen.';
     mapStyle = style;
+    chaserKind = style.chaser;
     sound.setStyle(style.id);
     drawMap();
     finds.forEach((find,i) => Object.assign(find,originalFinds[i],style.finds?.[find.key]));

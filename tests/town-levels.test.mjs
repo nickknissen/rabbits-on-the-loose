@@ -58,7 +58,17 @@ function caught([u,v,up]) {
 }
 
 test('every style has levels in town',() => {
-  assert.deepEqual(Object.values(levelSets).map(list => list.filter(stage => stage.start).length),[2,3,3,3]);
+  assert.deepEqual(Object.values(levelSets).map(list => list.filter(stage => stage.start).length),[3,4,4,4]);
+});
+
+// A chaser dozes on open ground, far enough from the start not to see the rabbit there, and near a carrot.
+for (const stage of stages.filter(stage => stage.chasers)) test(`the chasers have a post: ${stage.style}, ${stage.name}`,() => {
+  const far = (a,b) => Math.hypot(a[0]-b[0],a[1]-b[1]);
+  for (const post of stage.chasers) {
+    assert.ok(connected(stage.start,post),`no way to ${post}`);
+    assert.ok(far(post,stage.start)>chase.leash,`too near the start: ${post}`);
+    assert.ok(stage.points.some(point => far(post,point)<chase.sight),`nothing to guard: ${post}`);
+  }
 });
 
 for (const stage of stages) test(`every town level can be finished: ${stage.style}, ${stage.name}`,async () => {

@@ -104,7 +104,7 @@ def test_a_faster_time_gives_more_stars_and_an_old_save_gets_its_own(page, url):
     expect(stages.nth(0).locator(".stars")).to_have_text("★☆☆")
     expect(stages.nth(1).locator(".stars")).to_have_text("★★★")
     expect(stages.nth(2).locator(".stars")).to_have_text("★☆☆")
-    expect(page.locator("#progress")).to_contain_text("5 / 21 ★")
+    expect(page.locator("#progress")).to_contain_text("5 / 24 ★")
     three, two = page.evaluate("parTimes(missions[0],home)")
     expect(stages.nth(0)).to_contain_text(f"★★ på højst {two} s")
     assert page.evaluate("duration()") == 5
@@ -119,7 +119,7 @@ def test_a_faster_time_gives_more_stars_and_an_old_save_gets_its_own(page, url):
     expect(page.locator("#awards")).to_have_text("★☆☆")
     page.locator("#all-levels").click()
     expect(stages.nth(0).locator(".stars")).to_have_text("★★★")
-    expect(page.locator("#progress")).to_contain_text("7 / 21 ★")
+    expect(page.locator("#progress")).to_contain_text("7 / 24 ★")
 
 
 # Counts the notes the page starts, since nothing in a test can listen.
@@ -132,6 +132,31 @@ AudioContext.prototype.createOscillator = function() {
 };
 """
 NEXT_CARROT = "[u,v,up=0] = targets[0].point; position = [u,v]; elevation = up"
+
+
+def test_a_chaser_sends_a_caught_rabbit_back_to_its_last_carrot(game):
+    page = game
+    page.locator(".choice").first.click()
+    page.evaluate("startMission(missions.findIndex(stage => stage.chasers))")
+    page.wait_for_function("cell(position) > 0")
+    expect(page.locator(".chaser")).to_have_count(1)
+    expect(page.locator(".chaser")).to_have_text("🐈")
+
+    # The cat dozes while the rabbit takes a carrot out of its sight.
+    page.evaluate(f"started = true; {NEXT_CARROT}")
+    page.wait_for_function("collected === 1")
+    assert page.evaluate("chasers[0].mood") == "rest"
+    page.evaluate("spot = position; position = [chasers[0].at[0]+2,chasers[0].at[1]]")
+    expect(page.locator("#discovery")).to_contain_text("Katten har set dig")
+    expect(page.locator(".chaser")).to_have_class("chaser awake")
+
+    expect(page.locator("#discovery")).to_contain_text("Katten fangede dig! Tilbage til den sidste gulerod.")
+    assert page.evaluate("Math.hypot(position[0]-spot[0],position[1]-spot[1]) < .1 && collected === 1")
+    assert page.evaluate("chasers[0].mood") == "back"
+
+    # No cat is left on the map of a level without one.
+    page.evaluate("startMission(0)")
+    expect(page.locator(".chaser")).to_have_count(0)
 
 
 def test_a_carrot_is_heard_until_the_sound_is_turned_off(page, url):
