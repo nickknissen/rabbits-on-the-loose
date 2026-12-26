@@ -1,7 +1,7 @@
 """Playing: levels, carrots, controls and digging."""
 
 import pytest
-from conftest import load
+from conftest import load, visit
 from playwright.sync_api import expect
 
 # Marks every grid cell the rabbit can walk to from the cage without jumping.
@@ -56,7 +56,7 @@ def test_rabbit_hunt(page, url):
     page.get_by_role("button", name="Snefnug").click()
     expect(stages.first).to_contain_text("Bedste")
     expect(stages.first.locator(".stars")).to_have_text("★★★")
-    expect(stages.nth(1).locator(".stars")).to_have_text("☆☆☆")
+    expect(stages.nth(1)).to_contain_text("Spil")
     expect(stages.nth(1)).to_be_enabled()
     page.get_by_role("button", name="Skift kanin").click()
     page.get_by_role("button", name="Stormy").click()
@@ -70,9 +70,43 @@ def test_rabbit_hunt(page, url):
     expect(page.locator("#count")).to_have_text("0 / 3")
 
 
+def test_a_locked_level_shows_which_one_to_play(shared_game):
+    page = shared_game
+    page.locator(".choice").last.click()
+    stages = page.locator("#missions button")
+    following = page.locator("#missions .next")
+    expect(following).to_have_count(1)
+    expect(following).to_contain_text("I haven")
+    expect(following.locator(".stormy")).to_be_visible()
+    expect(following).to_be_focused()
+    # A child taps it all the same.
+    stages.nth(4).click(force=True)
+    expect(page.locator("#levels")).to_be_visible()
+    expect(following).to_be_focused()
+    expect(following).to_have_class("next called")
+    # Another world is chosen here, and its levels take their place.
+    page.locator("#styles button[value=moon]").click()
+    expect(page.locator("#styles button[value=moon]")).to_be_focused()
+    expect(following).to_contain_text("De første hop")
+
+
+@pytest.mark.parametrize("viewport", [(1280, 800), (1024, 768), (768, 1024), (390, 844), (844, 390)])
+def test_every_level_is_on_the_screen_at_once(shared_game, viewport):
+    page = shared_game
+    width, height = viewport
+    page.set_viewport_size({"width": width, "height": height})
+    page.locator(".choice").first.click()
+    for style in ("regular", "manga", "medieval", "moon"):
+        page.locator(f"#styles button[value={style}]").click()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), style
+        assert page.evaluate("[...document.querySelectorAll('#missions button')].every(b => b.scrollWidth <= b.clientWidth+8)"), style
+        last = page.locator("#missions button").last.bounding_box()
+        assert last["y"] + last["height"] <= height, style
+
+
 def test_raised_carrots_take_a_hop(shared_game):
     page = shared_game
-    page.locator("#styles button[value=moon]").click()
+    visit(page, "moon")
     result = page.evaluate(
         """() => {
             rabbit = 'Snefnug';
@@ -98,7 +132,7 @@ def test_raised_carrots_take_a_hop(shared_game):
 
 def test_carrots_are_shared_within_a_style(shared_game):
     page = shared_game
-    page.locator("#styles button[value=manga]").click()
+    visit(page, "manga")
     taken = page.evaluate(
         """() => {
             rabbit = 'Snefnug';
@@ -348,7 +382,7 @@ def test_fullscreen_toggle(page, url, viewport):
 def test_digging_on_exploration(page, url, style):
     page.goto(url)
     load(page)
-    page.locator(f"#styles button[value={style}]").click()
+    visit(page, style)
     page.get_by_role("button", name="Snefnug").click()
     expect(page.locator("#finds-count")).to_have_text("Fund 0 / 30")
     page.get_by_role("button", name="Gå på opdagelse").click()

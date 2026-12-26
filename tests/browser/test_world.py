@@ -1,7 +1,7 @@
 """What the styles, the home and the town show."""
 
 import pytest
-from conftest import load
+from conftest import load, visit
 from playwright.sync_api import expect
 
 # To the yard south of the church, by its place in town.
@@ -58,7 +58,7 @@ def test_hidden_discoveries(page, url):
 @pytest.mark.parametrize("style", ["regular", "medieval"])
 def test_doors_swing_on_hinges(shared_game, style):
     page = shared_game
-    page.locator(f"#styles button[value={style}]").click()
+    visit(page, style)
     result = page.evaluate(
         """async () => {
             const house = await (await fetch('home/house.json')).json();
@@ -155,7 +155,7 @@ def test_the_moon_has_its_own_gravity_levels_and_stars(page, url):
     page.goto(url)
     load(page)
     assert page.evaluate("[gravity,leap]") == [20, 16]
-    page.locator("#styles button[value=moon]").click()
+    visit(page, "moon")
     assert page.evaluate("[gravity,leap]") == [6, 12]
     page.get_by_role("button", name="Snefnug").click()
     expect(page.locator("#missions button").first).to_contain_text("De første hop")
@@ -166,19 +166,16 @@ def test_the_moon_has_its_own_gravity_levels_and_stars(page, url):
     page.locator("#all-levels").click()
     first = page.locator("#missions button").first
     expect(first).to_contain_text("Bedste 12,3 s")
-    page.locator("#change").click()
     page.locator("#styles button[value=regular]").click()
-    page.get_by_role("button", name="Snefnug").click()
     expect(first).to_contain_text("I haven")
-    expect(first).to_contain_text("☆")
+    expect(first).to_contain_text("Spil")
     expect(first).not_to_contain_text("Bedste")
     expect(page.locator("#ability-info")).not_to_contain_text("Tyngdekraften")
     # Reloading keeps both apart.
     page.reload()
-    page.locator("#styles button[value=moon]").click()
     page.get_by_role("button", name="Snefnug").click()
+    page.locator("#styles button[value=moon]").click()
     expect(first).to_contain_text("Bedste 12,3 s")
-    page.locator("#change").click()
     page.locator("#styles button[value=regular]").click()
     load(page)
     assert page.evaluate("[gravity,leap]") == [20, 16]
@@ -310,7 +307,7 @@ def test_every_style_makes_a_picture(page, url):
 @pytest.mark.parametrize("style", ["manga", "medieval", "moon"])
 def test_style_artwork_behind_every_screen(shared_game, style):
     page = shared_game
-    page.locator(f"#styles button[value={style}]").click()
+    visit(page, style)
     for screen in ("#menu", "#levels", "#wardrobe", "#result"):
         artwork = page.locator(screen).evaluate("el => getComputedStyle(el).backgroundImage")
         assert f"garden-{style}.webp" in artwork, screen
@@ -320,13 +317,13 @@ def test_rabbit_styles(page, url):
     page.set_viewport_size({"width": 390, "height": 844})
     page.goto(url)
     selected = page.locator("#styles [aria-pressed=true]")
-    expect(selected).to_have_text("Almindelig")
+    expect(selected).to_contain_text("Haven")
     artwork = """() => ['#menu', '.choice .bunny', '.choice .stormy'].map(selector =>
         getComputedStyle(document.querySelector(selector)).backgroundImage)"""
     regular = page.evaluate(artwork)
-    page.get_by_role("button", name="Manga").click()
+    visit(page, "manga")
     page.reload()
-    expect(selected).to_have_text("Manga")
+    expect(selected).to_contain_text("Manga")
     load(page)
     background, snow, storm = page.evaluate(artwork)
     assert "garden-manga.webp" in background
@@ -378,8 +375,8 @@ def test_rabbit_styles(page, url):
         assert counts[name] > 0, name
     assert "garden-fence-net" not in counts and "medieval-hall" not in counts
     page.set_viewport_size({"width": 844, "height": 390})
-    page.get_by_role("button", name="Middelalder").click()
-    expect(selected).to_have_text("Middelalder")
+    visit(page, "medieval")
+    expect(selected).to_contain_text("Middelalder")
     background, snow, storm = page.evaluate(artwork)
     assert "garden-medieval.webp" in background
     assert "lops-medieval.webp" in snow and snow == storm
@@ -428,8 +425,8 @@ def test_rabbit_styles(page, url):
     assert page.evaluate(transport) == ["horse-cart"] * 2 + ["wagon"]
     medieval = page.evaluate(finishes)
     assert medieval[0] != manga[0] and medieval[1] != manga[1]
-    page.get_by_role("button", name="Månebase").click()
-    expect(selected).to_have_text("Månebase")
+    visit(page, "moon")
+    expect(selected).to_contain_text("Månebase")
     background, snow, storm = page.evaluate(artwork)
     assert "garden-moon.webp" in background
     assert "lops-moon.webp" in snow and snow == storm
@@ -463,7 +460,7 @@ def test_rabbit_styles(page, url):
         assert counts[name] > 0, name
     for name in ("medieval-hall", "tatami-home", "ink", "manga-sky", "watchtower", "wagon"):
         assert name not in counts, name
-    page.get_by_role("button", name="Almindelig").click()
+    visit(page, "regular")
     expect(page.locator("#world")).to_have_css("filter", "none")
     assert page.evaluate(artwork) == regular
     assert page.evaluate("finds.find(f => f.key === 'car').label") == "en legetøjsbil"

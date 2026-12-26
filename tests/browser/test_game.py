@@ -1,7 +1,9 @@
 """The game on its own, and inside another site."""
 
+import re
+
 import pytest
-from conftest import load
+from conftest import load, visit
 from playwright.sync_api import expect
 
 # The width and height of the map's picture, once it has loaded.
@@ -15,7 +17,7 @@ PICTURE = """async () => {
 
 @pytest.mark.parametrize("style", ["regular", "manga", "medieval", "moon"])
 def test_a_level_can_be_played(game, style):
-    game.locator(f"#styles button[value={style}]").click()
+    visit(game, style)
     width, height = game.evaluate(PICTURE)
     assert abs(width / height - game.evaluate("globalThis.eval('width/depth')")) < 0.001
     game.locator(".choice").first.click()
@@ -71,7 +73,7 @@ def test_a_site_can_bring_its_own_host(page, url):
 
 
 def test_the_town_has_places_to_find_and_things_to_dig_up(game):
-    game.locator("#styles button[value=manga]").click()
+    visit(game, "manga")
     game.locator(".choice").first.click()
     expect(game.locator("#finds hr + span")).to_have_attribute("aria-label", "Ikke fundet endnu")
     game.locator("#explore").click()
@@ -106,7 +108,7 @@ def test_a_faster_time_gives_more_stars_and_an_old_save_gets_its_own(page, url):
     expect(stages.nth(2).locator(".stars")).to_have_text("★☆☆")
     expect(page.locator("#progress")).to_contain_text("5 / 36 ★")
     three, two = page.evaluate("parTimes(missions[0],home)")
-    expect(stages.nth(0)).to_contain_text(f"★★ på højst {two} s")
+    expect(stages.nth(0)).to_have_attribute("title", re.compile(f"★★ på højst {two} s"))
     assert page.evaluate("duration()") == 5
 
     page.evaluate(f"startMission(0); elapsed = {two}; finishMission()")

@@ -43,6 +43,13 @@ def load(page):
     page.wait_for_selector("#game[data-ready='3d']", state="attached", timeout=60000)
 
 
+def visit(page, style):
+    """From the start menu: chooses a world on the level screen, and goes back to the start menu."""
+    page.locator(".choice").first.click()
+    page.locator(f"#styles button[value={style}]").click()
+    page.locator("#change").click()
+
+
 def watch(page):
     """Every error and missing file on the page from now on."""
     problems = []

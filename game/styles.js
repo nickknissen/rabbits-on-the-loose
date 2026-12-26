@@ -3,7 +3,7 @@ import * as T from './three.module.min.js';
 // Each player sees everyone else in their own style.
 export const styles = [
   {
-    id:'regular', label:'Almindelig', filter:'none',
+    id:'regular', label:'Haven', filter:'none',
     sky:0xace1fc, fog:0xbee8ff, sunlight:0xffebcc, ambient:0xfffaff, bounce:0xffe6cc,
     // The chaser of levels.js: its name in a message, its mark on the map and its look in world.js.
     chaser:{name:'Katten', icon:'🐈', fur:0xd9883a, patch:0xfff1dc, eye:0x3d7a35},
