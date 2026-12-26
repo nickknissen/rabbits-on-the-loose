@@ -68,3 +68,35 @@ def test_a_site_can_bring_its_own_host(page, url):
     page.wait_for_function("globalThis.shared?.style === 'regular'")
     expect(page.locator("#crowd")).to_have_attribute("aria-label", "Freja er forbundet")
     assert page.evaluate("[flightAllowed,storageKey('regular')]") == [True, "rabbit-hunt-v1-7"]
+
+
+# Counts the notes the page starts, since nothing in a test can listen.
+COUNT_NOTES = """
+window.notes = 0;
+const {createOscillator} = AudioContext.prototype;
+AudioContext.prototype.createOscillator = function() {
+    window.notes++;
+    return createOscillator.call(this);
+};
+"""
+NEXT_CARROT = "[u,v,up=0] = targets[0].point; position = [u,v]; elevation = up"
+
+
+def test_a_carrot_is_heard_until_the_sound_is_turned_off(page, url):
+    page.add_init_script(COUNT_NOTES)
+    page.goto(url)
+    load(page)
+    page.locator(".choice").first.click()
+    page.locator("#missions button").first.click()
+    page.evaluate(NEXT_CARROT)
+    page.wait_for_function("collected === 1 && notes > 0")
+
+    page.locator("#mute").click()
+    expect(page.locator("#mute")).to_have_attribute("aria-pressed", "false")
+    page.evaluate(f"quiet = notes; {NEXT_CARROT}")
+    page.wait_for_function("collected === 2")
+    assert page.evaluate("notes === quiet")
+
+    page.reload()
+    load(page)
+    expect(page.locator("#mute")).to_have_attribute("aria-pressed", "false")

@@ -226,7 +226,7 @@
   }
   header button { color: #263f36; }
   header { position: relative; z-index: 1; }
-  #fullscreen {
+  #fullscreen, #mute {
     position: absolute;
     top: calc(100% + 8px);
     left: 0;
@@ -235,7 +235,10 @@
     padding: 9px;
     aspect-ratio: 1;
   }
-  #fullscreen svg { width: 22px; height: 22px; }
+  #fullscreen svg, #mute svg { width: 22px; height: 22px; }
+  /* The two are the same size, so this is one place to the right. */
+  #fullscreen:not([hidden]) + #mute { translate: calc(100% + 8px) 0; }
+  #mute[aria-pressed=true] .off, #mute[aria-pressed=false] .on { display: none; }
   #board {
     /* The shape and the first map come from home.js. */
     width: min(99vw, (100dvh - 116px) * var(--shape));
@@ -569,7 +572,7 @@
     #game header { font-size: 19px; }
     #game button { padding: 10px 18px; font-size: 19px; }
     #game.playing #goal { padding: 8px 14px; font-size: 18px; }
-    #fullscreen svg { width: 26px; height: 26px; }
+    #fullscreen svg, #mute svg { width: 26px; height: 26px; }
     #game #controls { gap: 14px 10px; }
     #game #stick { width: 172px; }
     #game #jump, #game #power, #game #dig { width: 172px; min-height: 62px; }
@@ -646,6 +649,13 @@
         <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>
       </svg>
     </button>
+    <button class="pill" id="mute" aria-label="Lyd" aria-pressed="true" aria-keyshortcuts="L">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4z" fill="currentColor"/>
+        <path class="on" d="M15.5 9a4.5 4.5 0 0 1 0 6M18.5 6.5a8.5 8.5 0 0 1 0 11"/>
+        <path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/>
+      </svg>
+    </button>
     <span id="goal" aria-live="polite"></span>
     <span class="pill" id="tally" style="color:#263f36"><span id="stats"></span> · <img src="carrot.svg" width="22" alt="Gulerødder" style="vertical-align:middle"> <span id="count"></span></span>
     <span class="pill" id="crowd" role="img" style="color:#263f36" hidden></span>
@@ -679,6 +689,7 @@
   </div>
 </main>
 <script src="host.js"></script>
+<script src="sound.js"></script>
 <script src="home/home.js"></script>
 <script src="levels.js"></script>
 <script src="movement.js"></script>
@@ -787,6 +798,12 @@
     fullscreen.setAttribute('aria-label', on ? 'Forlad fuld skærm' : 'Fuld skærm');
     fullscreen.setAttribute('aria-pressed', on);
   });
+  const mute = document.querySelector('#mute');
+  mute.setAttribute('aria-pressed', !sound.muted);
+  mute.onclick = () => {
+    mute.setAttribute('aria-pressed', !sound.toggle());
+    if (!canvas.hidden) canvas.focus({preventScroll:true});
+  };
 
   const touchLayout = window.matchMedia('(any-pointer: coarse), (max-width: 600px)');
   const stick = document.querySelector('#stick');
@@ -860,6 +877,7 @@
     discoveries.add(key);
     keep(key);
     announce(message,color);
+    sound.discover();
   }
 
   // The other players, on a site whose host.js lets them meet.
@@ -920,6 +938,7 @@
     digReady = now+500;
     started = true;
     world?.scatter(position,terrainAt(...position)+elevation,site.sand);
+    sound.dig(site.sand);
     if (!canvas.hidden) canvas.focus({preventScroll:true});
     const {find} = site;
     if (!find) {
@@ -930,6 +949,7 @@
     if (scoops.get(find.key) < (find.sand ? 2 : 3)) return announce('Der er noget hernede! Grav videre …');
     keep(find.key);
     announce('Du fandt ' + find.label + '! ' + find.icon,0xffdc54);
+    sound.treasure();
     markDigs();
   }
   dig.onclick = scoop;
@@ -948,6 +968,8 @@
   const jump = document.querySelector('#jump');
   onTakeOff = () => {
     started = true;
+    if (leaping) sound.leap();
+    else sound.hop();
     if (leaping) discover('trampoline',finds.find(f => f.key === 'trampoline').message,0x93d9ff);
   };
 
@@ -994,6 +1016,7 @@
     if (game.hidden || canvas.hidden || !world) return;
     const time = event.timeStamp;
     if (flightAllowed && time-previousJump>=0 && time-previousJump<=440) {
+      sound.whoosh(!flying);
       if (flying) land();
       else {
         flightUI(true);
@@ -1185,6 +1208,7 @@
     if (item.returning) {
       if (!item.picnic && (elevation>0 || Math.hypot(u-position[0],v-position[1])>.65)) return;
       clearTargets();
+      if (item.picnic || remainingPoints.length) sound.drop();
       if (item.picnic) goHome();
       else if (remainingPoints.length) showCarrots();
       else finishMission();
@@ -1202,6 +1226,8 @@
     }
     remainingPoints.splice(remainingPoints.indexOf(point),1);
     collected++;
+    sound.carrot(collected-1);
+    if (!remainingPoints.length || (mission.capacity && collected%mission.capacity===0)) sound.full();
     score();
     const counter = document.querySelector('#count').parentElement;
     counter.classList.remove('pickup');
@@ -1232,6 +1258,7 @@
         if (!find || found.has(key)) continue;
         keep(key);
         announce(other.name + ' fandt ' + find.label + '! ' + find.icon,0xffdc54);
+        sound.treasure();
         markDigs();
       }
       if (other.style !== styleId || other.level !== level || mission.explore) continue;
@@ -1262,11 +1289,13 @@
     powerLeft = duration();
     recharge = 10;
     started = true;
+    sound.power(rabbit === 'Stormy');
     refreshHud();
     if (!canvas.hidden) canvas.focus({preventScroll:true});
   }
   power.onclick = activate;
 
+  let stride = 0;
   function tick(now) {
     const before = position;
     pages?.follow(position);
@@ -1285,6 +1314,7 @@
     const dt = document.hidden ? 0 : Math.max(0, Math.min(.12,(now-lastTime)/1000));
     if (started && !mission.explore) elapsed += dt;
     powerLeft = Math.max(0,powerLeft-dt);
+    if (recharge>0 && recharge<=dt) sound.ready();
     recharge = Math.max(0,recharge-dt);
     refreshHud();
     const turn = held.has('KeyD') - held.has('KeyA');
@@ -1299,8 +1329,17 @@
     lastTime = now;
     if (canvas.hidden) dx += turn;
     else [dx,dy] = world.direction(dx,dy,turn,dt,manual);
+    const falling = velocity;
     if (flying) fly(dx,dy,dt);
     else if (!waiting) moveRabbit(dx,dy,speed,dt,canvas.hidden);
+    // The longest fall, from the trampoline's leap, lands at about 16 units a second.
+    if (!flying && falling<0 && !velocity) sound.land(Math.min(1,-falling/16));
+    // A footfall for every stride on the ground.
+    if (flying || velocity || falling) stride = 0;
+    else if ((stride += Math.hypot(position[0]-before[0],position[1]-before[1])) > 1.6) {
+      stride = 0;
+      sound.step();
+    }
     if (!flying && world && !canvas.hidden && world.playBoules(before,position,elevation,dt))
       discover('boules','Pletskud! Du vandt pétanquepokalen! 🏆',0xffc239);
     const movedX = position[0]-before[0];
@@ -1418,6 +1457,7 @@
 
   function finishMission() {
     leaveGame();
+    sound.finish();
     const before = duration();
     elapsed = Math.round(elapsed*10)/10;
     const record = records[level] || {};
@@ -1466,6 +1506,7 @@
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.code === 'KeyV' && !canvas.hidden && !event.repeat) return perspective.click();
     if (event.code === 'KeyM' && world && !event.repeat) return view3D(canvas.hidden);
+    if (event.code === 'KeyL' && !event.repeat) return mute.click();
     if (event.code === 'Space' && !canvas.hidden && event.target.tagName !== 'BUTTON') {
       event.preventDefault();
       if (!event.repeat) jumpPress(event);
@@ -1510,6 +1551,7 @@
       ? 'Grav efter skatte ved vagttårnet, og led efter jordbunker.'
       : 'Grav i sandkassen, og led efter jordbunker.';
     mapStyle = style;
+    sound.setStyle(style.id);
     drawMap();
     finds.forEach((find,i) => Object.assign(find,originalFinds[i],style.finds?.[find.key]));
     document.documentElement.style.setProperty('--rabbit-filter',style.filter);
@@ -1530,7 +1572,7 @@
   picker.hidden = false;
 
   const crowd = document.querySelector('#crowd');
-  party = await rabbitHost.joinParty?.(name => game.hidden || announce(name + ' er med i haven!',0x93d9ff), names => {
+  party = await rabbitHost.joinParty?.(name => game.hidden || (announce(name + ' er med i haven!',0x93d9ff), sound.discover()), names => {
     crowd.hidden = !names.length;
     crowd.textContent = '🐰 ' + names.length;
     crowd.title = names.join(', ');
