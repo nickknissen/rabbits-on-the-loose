@@ -1,22 +1,8 @@
-"""Plays the game in a browser. Everything that needs no browser is tested in tests/*.test.mjs."""
-
-import functools
-import threading
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
+"""The game on its own, and inside another site."""
 
 import pytest
+from conftest import load
 from playwright.sync_api import expect
-
-GAME = Path(__file__).resolve().parents[2] / "game"
-
-# Without a graphics card a single picture of the world takes up to a second. Everything else still runs.
-SKIP_DRAWING = """
-for (const name of ['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced']) {
-    const kind = window.WebGL2RenderingContext?.prototype, draw = kind?.[name];
-    if (draw) kind[name] = function(...given) { if (window.drawing) draw.apply(this,given); };
-}
-"""
 
 # The width and height of the map's picture, once it has loaded.
 PICTURE = """async () => {
@@ -25,48 +11,6 @@ PICTURE = """async () => {
     await picture.decode();
     return [picture.width,picture.height];
 }"""
-
-
-class InFolder(SimpleHTTPRequestHandler):
-    """Serves the game in a folder, as GitHub Pages does, so a path from the root of the site is caught."""
-
-    def translate_path(self, path):
-        if not path.startswith("/kaniner/"):
-            return str(GAME / "missing")
-        return super().translate_path(path.removeprefix("/kaniner"))
-
-    def log_message(self, *args):
-        pass
-
-
-@pytest.fixture(scope="session")
-def url():
-    server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(InFolder, directory=GAME))
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    yield f"http://127.0.0.1:{server.server_port}/kaniner/"
-    server.shutdown()
-
-
-def load(page):
-    page.wait_for_selector("#game[data-ready='3d']", state="attached")
-
-
-@pytest.fixture
-def game(page, url):
-    """The loaded game. Fails on any JavaScript error or missing file."""
-    problems = []
-
-    def check(answer):
-        if answer.status >= 400:
-            problems.append(f"{answer.status} {answer.url}")
-
-    page.on("pageerror", lambda error: problems.append(str(error)))
-    page.on("response", check)
-    page.add_init_script(SKIP_DRAWING)
-    page.goto(url)
-    load(page)
-    yield page
-    assert not problems
 
 
 @pytest.mark.parametrize("style", ["regular", "manga", "medieval", "moon"])
@@ -115,7 +59,6 @@ globalThis.rabbitHost = {
 
 
 def test_a_site_can_bring_its_own_host(page, url):
-    page.add_init_script(SKIP_DRAWING)
     page.route("**/host.js", lambda route: route.fulfill(content_type="text/javascript", body=HOST))
     page.goto(url)
     load(page)
