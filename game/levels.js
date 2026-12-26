@@ -51,6 +51,25 @@ const townLevels = {
         inTown(30,123,3),inTown(10,126,4)], trail:true},
   ],
 };
+// What there is to find in town, beside the finds of index.html at home. One with a `place` is found by coming
+// within `reach` of it, in the game's units. One with a `point` lies under a mound there and is dug up.
+// A style of styles.js can give any of them another icon, label and message.
+const townFinds = [
+  {key:'school', icon:'🏫', label:'skolens flagstang', place:inTown(-12,128), message:'Kaninen går i skole! 🏫'},
+  {key:'church', icon:'⛪', label:'kirken', place:inTown(-34,-97), message:'Stille! Kaninen er ved kirken. ⛪'},
+  {key:'pitch', icon:'🥅', label:'midten af fodboldbanen', place:inTown(-224,18), message:'Kaninen giver bolden op! 🥅'},
+  {key:'tennis', icon:'🎾', label:'tennisbanen', place:inTown(-102.7,-5), reach:5, message:'Fordel kanin! 🎾'},
+  {key:'pillow', icon:'🎈', label:'hoppepuden', place:inTown(-63,51.5), reach:7, message:'Kaninen har fundet hoppepuden! 🎈'},
+  {key:'playhouse', icon:'🏠', label:'børnehavens legehus', place:inTown(88,328), message:'Kaninen er på besøg i børnehaven! 🏠'},
+  {key:'well', icon:'⛲', label:'brønden ved plejehjemmet', place:inTown(-20,-216), reach:4, message:'Kaninen kigger ned i brønden! ⛲'},
+  {key:'centre', icon:'🚩', label:'forsamlingshuset', place:inTown(-11.5,23.5), message:'Kaninen er midt i byen! 🚩'},
+  {key:'shop', icon:'🛒', label:'købmanden', place:inTown(28,-21), message:'Kaninen er ude at handle! 🛒'},
+  {key:'chalk', icon:'🖍️', label:'et stykke farvekridt', point:inTown(-19,99)},
+  {key:'medal', icon:'🥇', label:'en tabt medalje', point:inTown(-198,-13)},
+  {key:'bell', icon:'🔔', label:'en lille klokke', point:inTown(-55,-63)},
+  {key:'teddy', icon:'🧸', label:'en glemt bamse', point:inTown(76,299)},
+  {key:'glasses', icon:'👓', label:'et par briller', point:inTown(-12,-205)},
+];
 // Stars are saved by a level's number, so new ones go last. The home's own come from its home.js.
 const levelSets = Object.fromEntries(Object.entries(townLevels).map(([style,levels]) =>
   [style,[...rabbitHome.levels[style],...levels,...(rabbitHome.lastLevels[style] || [])]]));

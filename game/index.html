@@ -438,6 +438,7 @@
   #finds { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 6px; font-size: 22px; }
   #finds span { display: grid; place-items: center; width: 34px; aspect-ratio: 1; background: white; border-radius: 50%; }
   #finds .missing { color: #a9a593; background: #e6dfc8; font-size: 18px; }
+  #finds hr { flex-basis: 100%; margin: 0; border: 0; }
   #stick, #jump, #move-zone { display: none; }
   @media (any-pointer: coarse), (max-width: 600px) {
     body { background-attachment: scroll; }
@@ -620,7 +621,7 @@
       <button class="pill primary" id="explore">Gå på opdagelse</button>
     </div>
     <div id="collection">
-      <strong id="finds-count"></strong> · <span id="dig-hint">Grav i sandkassen, og led efter jordbunker.</span>
+      <strong id="finds-count"></strong> · <span id="dig-hint">Grav i sandkassen, og led efter jordbunker. Der er også fund i byen.</span>
       <div id="finds"></div>
     </div>
     <small>Byen bygger på data fra Klimadatastyrelsen, GeoDanmark og BBR, bearbejdet til spillet (<a href="https://creativecommons.org/licenses/by/4.0/deed.da" target="_blank" rel="noopener">CC BY 4.0</a>).</small>
@@ -727,10 +728,13 @@
     {key:'hedge', icon:'🌿', label:'toppen af en hæk', message:'Hækkanin på eventyr! 🌿'},
     {key:'slide', icon:'🎢', label:'rutsjebanen', message:'Rutsjebanekaninen er på vej op! 🎢'},
     {key:'boules', icon:'🏆', label:'pétanquepokalen'},
+    // Those in town, from levels.js.
+    ...townFinds.map(find => ({...find})),
   ];
   for (const find of finds) if (rabbitHome.buried[find.key]) find.point = rabbitHome.buried[find.key];
   const originalFinds = finds.map(find => ({...find}));
   const buried = finds.filter(find => find.point);
+  const places = finds.filter(find => find.place);
   const findsKey = 'rabbit-finds-v1-' + rabbitHost.account;
   const found = new Set();
   try {
@@ -916,7 +920,8 @@
   const scoops = new Map();
   let digReady = 0;
   function markDigs() {
-    world?.markDigs(buried.map(find => ({point:find.point, floor:floors[cell(find.point)],
+    // Those in town lie on the ground, which may not have loaded yet.
+    world?.markDigs(buried.map(find => ({point:find.point, floor:atHome(find.point) ? floors[cell(find.point)] : 0,
       open:found.has(find.key), mound:!find.sand})));
     for (const marker of board.querySelectorAll('.mound')) marker.remove();
     for (const find of buried) {
@@ -961,6 +966,11 @@
   }
   dig.onclick = scoop;
   function checkDiscoveries() {
+    // A place in town is found once, by coming near it.
+    for (const find of places) {
+      if (!found.has(find.key) && Math.hypot(find.place[0]-position[0],find.place[1]-position[1])<(find.reach || 3))
+        discover(find.key,find.message,0xffdc54);
+    }
     if (velocity || !elevation) return;
     const i = cell(position);
     if (caravanFloors[i] && Math.abs(elevation-caravanFloors[i])<.05)
@@ -1102,8 +1112,9 @@
 
   toggle.onclick = () => view3D(canvas.hidden);
   function updateWayfinder() {
-    // With no carrots out, the arrow leads to something still buried.
-    const goals = targets.length ? targets : buried.filter(find => !found.has(find.key));
+    // With no carrots out, the arrow leads to something still buried or a place nobody has been to.
+    const goals = targets.length ? targets
+      : finds.filter(find => !found.has(find.key) && (find.point || find.place)).map(find => ({point:find.point || find.place}));
     const active = rabbit === 'Snefnug' && powerLeft > 0 && goals.length > 0;
     const distance = ({point}) => Math.hypot(point[0]-position[0], point[1]-position[1]);
     const nearest = active && goals.reduce((a,b) => distance(a) < distance(b) ? a : b);
@@ -1403,13 +1414,14 @@
     document.querySelector('#progress').textContent = count + ' / ' + allStars + ' ★' + (count===allStars
       ? ' · Alle stjerner samlet!' : next<=missions.length ? ' · Næste ekstra sekund ved ' + next + ' klarede baner' : '');
     document.querySelector('#finds-count').textContent = 'Fund ' + found.size + ' / ' + finds.length;
-    document.querySelector('#finds').replaceChildren(...finds.map(find => {
+    document.querySelector('#finds').replaceChildren(...finds.flatMap(find => {
       const chip = document.createElement('span'), has = found.has(find.key);
       chip.textContent = has ? find.icon : '?';
       chip.setAttribute('role','img');
       chip.setAttribute('aria-label',has ? find.label : 'Ikke fundet endnu');
       chip.classList.toggle('missing',!has);
-      return chip;
+      // Those in town begin a row of their own.
+      return find.key === townFinds[0].key ? [document.createElement('hr'),chip] : chip;
     }));
     const list = document.querySelector('#missions');
     list.replaceChildren();
@@ -1558,8 +1570,8 @@
     adoptStyle(style);
     styleHint = style.hint || '';
     document.querySelector('#dig-hint').textContent = medievalStreets
-      ? 'Grav efter skatte ved vagttårnet, og led efter jordbunker.'
-      : 'Grav i sandkassen, og led efter jordbunker.';
+      ? 'Grav efter skatte ved vagttårnet, og led efter jordbunker. Der er også fund i byen.'
+      : 'Grav i sandkassen, og led efter jordbunker. Der er også fund i byen.';
     mapStyle = style;
     sound.setStyle(style.id);
     drawMap();
