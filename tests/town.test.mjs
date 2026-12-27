@@ -127,3 +127,28 @@ test('the jumping pillow throws the rabbit higher than the ground does',async ()
   }
   useStyle('regular');
 });
+
+test('the wall around the churchyard is jumped over, or passed at its gates',async () => {
+  useStyle('regular');
+  // From outside to inside, straight through each gate and over the wall on every side.
+  const gates = [[[-74.7,-124.5],[-74.5,-118.5]],[[-67.9,-28.5],[-68.3,-34.5]],[[-52.6,-129],[-51.8,-123]],[[9,-83.5],[3,-84]]];
+  const walls = [[[-62,-127.5],[-61,-121]],[[-20,-32.5],[-20.4,-38]],[[5.5,-60],[-.5,-61]],[[11,-100],[4.5,-100]],
+    [[-143.3,-75],[-138.6,-75.4]]];
+  const cross = (from,to,jump) => {
+    stand(from.slice());
+    if (jump) takeOff();
+    for (let i=0; i<400; i++) {
+      const far = Math.hypot(to[0]-position[0],to[1]-position[1]);
+      moveRabbit(to[0]-position[0],to[1]-position[1],Math.min(far,.1),1/60);
+      // Again in front of the wall, and off it on the other side.
+      if (jump && !velocity && i%30 === 0) takeOff();
+    }
+    return Math.hypot(to[0]-position[0],to[1]-position[1])<.2;
+  };
+  for (const line of [...gates,...walls]) {
+    const [from,to] = line.map(inMetres), gate = gates.includes(line);
+    await arrive(from,true);
+    assert.equal(cross(from,to,false),gate,`on foot from ${line[0]}`);
+    if (!gate) assert.ok(cross(from,to,true),`with a jump from ${line[0]}`);
+  }
+});

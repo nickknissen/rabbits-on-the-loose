@@ -10,17 +10,20 @@ const metre = 1.36, tile = 48;
 const looks = {
   regular:{wood:0xa87546,metal:0xe6e9eb,accent:0xe2402c,second:0x2f7fe0,third:0xffc83d,fourth:0x4fae4a,stone:0xa9a9a4,
     leaf:0x5fa23c,bloom:0xff6f91,board:'#f7f3ea',ink:'#24453b',
-    gravel:0xd8cfbc,clay:0xb5583c,turf:0x8fae5a,hard:0x85878a,sand:0xe6d3a6,line:0xffffff,plot:0x5fa23c},
+    gravel:0xd8cfbc,clay:0xb5583c,turf:0x8fae5a,hard:0x85878a,sand:0xe6d3a6,tiles:0xc3c0b8,line:0xffffff,plot:0x5fa23c},
   manga:{wood:0x8a5236,metal:0xd42a3c,accent:0xd42a3c,second:0x2458c8,third:0xffc83d,fourth:0x4fb86a,stone:0xa9adb5,
     leaf:0x5fb84c,bloom:0xff9fc6,board:'#d42a3c',ink:'#fff7e0',
-    gravel:0xe9dfc8,clay:0xd9694a,turf:0x8fce5a,hard:0x85878a,sand:0xf6e3ae,line:0xffffff,plot:0x5fb84c},
+    gravel:0xe9dfc8,clay:0xd9694a,turf:0x8fce5a,hard:0x85878a,sand:0xf6e3ae,tiles:0xd6d3cc,line:0xffffff,plot:0x5fb84c},
   medieval:{wood:0x783c21,metal:0x5b4a3c,accent:0xa8322a,second:0x2f4a86,third:0xd9a43a,fourth:0x5f7a35,stone:0x8f8677,
     leaf:0x6b7a35,bloom:0xd9a43a,board:'#6b3b20',ink:'#ffdf98',
-    gravel:0xc2a77c,clay:0xa0673c,turf:0x95a04a,hard:0x8c7c69,sand:0xd9bd84,line:0xf2e2b8,plot:0x6b5a30},
+    gravel:0xc2a77c,clay:0xa0673c,turf:0x95a04a,hard:0x8c7c69,sand:0xd9bd84,tiles:0xb09c80,line:0xf2e2b8,plot:0x6b5a30},
   moon:{wood:0xc9cce6,metal:0xf4f3ff,accent:0xff8a2b,second:0x5ef0ff,third:0xff6fd8,fourth:0xffd873,stone:0x8d93c4,
     leaf:0x35cfd0,bloom:0xff6fd8,board:'#262b5c',ink:'#5ef0ff',
-    gravel:0xb9b4dc,clay:0x7a5cc0,turf:0x4f6bd0,hard:0x5a628f,sand:0xe4dcff,line:0x5ef0ff},
+    gravel:0xb9b4dc,clay:0x7a5cc0,turf:0x4f6bd0,hard:0x5a628f,sand:0xe4dcff,tiles:0x9aa0d0,line:0x5ef0ff},
 };
+
+// How high and how thick the churchyard's walls are.
+const fieldstone = [.82,1.1];
 
 // ---------- the buildings ----------
 
@@ -246,6 +249,21 @@ const models = {
     if (n%3) post(gray,0,.67,0,.62,.16,.4,0,0,Math.PI/2);
     if (n%2) round([c.bloom,c.third,0xffffff][n%3],.05,.13,.55,.3,.26,.3);
     round(0x3f7f46,-.3,.12,.95,.3,.3,.3);
+  },
+  // A stretch of a wall of fieldstones, two courses high.
+  wall({plank},c,style,wide,n) {
+    const random = randomizer(n+1), [,thick] = fieldstone;
+    const shade = () => new T.Color(style === 'regular' && random()<.4 ? 0xb0a294 : c.stone).offsetHSL(0,0,(random()-.5)*.16);
+    // What is seen between the stones. It goes into the ground, which may slope.
+    plank(new T.Color(c.stone).multiplyScalar(.55),0,.16,0,wide,1.08,thick-.16);
+    for (const y of [.2,.6]) for (const side of [-1,1]) {
+      const cuts = [0,(1+(random()-.5)*.5)/3,(2+(random()-.5)*.5)/3,1];
+      for (let i=0; i<3; i++) {
+        const long = (cuts[i+1]-cuts[i])*wide;
+        plank(shade(),(cuts[i]+cuts[i+1]-1)*wide/2,y+random()*.04,side*(thick/4-random()*.03),long-.05,.37,thick/2-.05,
+          (random()-.5)*.12,(random()-.5)*.1,(random()-.5)*.1);
+      }
+    }
   },
   // Lights along the way to the church, for the styles without street lamps.
   light({plank,post,round,tip,glow},c,style) {
@@ -510,6 +528,7 @@ const models = {
 // What of each the rabbit cannot walk through, in metres around its spot: `bars` are [from, to, depth, thickness, height]
 // along its front and `poles` are [side, depth, radius, height].
 const bulk = {
+  wall:wide => ({bars:[[-wide/2,wide/2,0,fieldstone[1],fieldstone[0]]]}),
   sign:(labels,wide) => ({poles:[-1,1].map(side => [side*(wide/2-.12),0,.08,2.2])}),
   gate:wide => ({poles:[-1,1].map(side => [side*wide/2,0,.28,2])}),
   grave:() => ({bars:[[-.3,.3,0,.16,.68]]}),
@@ -587,11 +606,27 @@ function football(middle,turn,long,wide) {
   }
 }
 
+// Stone walls along the middle of each line, in stretches short enough to follow the ground.
+function walled(...lines) {
+  let n = 0;
+  for (const line of lines) line.slice(1).forEach(([c,d],k) => {
+    const [a,b] = line[k], long = Math.hypot(c-a,d-b), count = Math.ceil(long/1.6), turn = Math.atan2(d-b,c-a)*180/Math.PI;
+    for (let i=0; i<count; i++) put('wall',a+(c-a)*(i+.5)/count,b+(d-b)*(i+.5)/count,turn,long/count,n++);
+  });
+}
+
 function buildChurchyard() {
-  put('gate',-76.7,-121.4,0,4);
-  put('gate',-68.4,-32,0,4);
-  put('gate',-53.6,-124,-25,3.4);
-  put('gate',2,-84.2,-68,3.4);
+  // Each stands in an opening of the wall, with its front to the outside.
+  put('gate',-74.6,-121.6,0,4.3);
+  put('gate',-68.1,-31.5,175,2.1);
+  put('gate',-52.2,-126,8,2.7);
+  put('gate',6.1,-83.7,92,2.6);
+  walled(
+    [[-69.4,-31.1],[-137.3,-28],[-144.2,-113.2],[-108.4,-115.2],[-94,-117.6],[-77,-121.6]],
+    [[-72.2,-121.6],[-53.8,-126.2]],
+    [[-50.6,-125.7],[-33,-123.2]],
+    [[-31.1,-123.1],[2.2,-117.3],[5.7,-114.4],[7.5,-111.2],[7.6,-102.2],[6,-85.2]],
+    [[6.2,-82.2],[-1.7,-37.2],[-66.8,-31.8]]);
   put('sign',-48.4,-122.4,8,{regular:'KIRKE',manga:'TEMPEL',medieval:'KIRKE',moon:'STJERNEKIRKE'},2.6);
   for (let n=-116; n<-34; n+=9) for (const side of [-1,1]) {
     if (n>-91 && n<-73 && side<0) continue;
@@ -626,7 +661,9 @@ function buildSchool() {
   put('sign',-48,175,180,label,3.4);
   lay('hard',[[-42,115.5],[-26,115.5],[-26,149],[-40,149]]);
   lay('hard',[[-26,123.5],[2,123.5],[2,146],[-26,147]]);
-  lay('hard',[[2,121.5],[31,120.5],[31,126.5],[2,130.5]]);
+  lay('hard',[[2,121.5],[31,120.65],[31,126],[2,130.5]]);
+  // Out to the road.
+  lay('hard',[[30.5,120.7],[50.4,118.6],[51.8,124.1],[30.9,126]]);
   lay('hard',[[-88,106],[-62,107],[-58.5,178],[-84,178]]);
   lay('hard',[[16,131],[27,131],[28,170],[15,170]]);
   // Under the covered way from the southern building to the main one, and along that.
@@ -719,6 +756,9 @@ function buildSports() {
   // The path of stone flour from the road, past the padel court.
   area('gravel',[[-138.1,-25.6],[-131.7,-22.3],[-130.9,-8.9],[-130.35,1.6],[-129.3,2.7],[-128.3,17.1],[-128.2,25],[-128,28.8],
     [-126.8,45.4],[-128.5,45.6],[-130,22.2],[-130.6,8.6],[-132.6,-8],[-133.4,-21]]);
+  // Along the hall, from its entrance to the road.
+  area('tiles',[[-126,49.4],[-122.5,49.1],[-120.6,77.2],[-119.9,90.7],[-117.8,90.4],[-115.4,113.7],[-120.6,113.7],
+    [-124.5,79.8],[-125.9,54.1]]);
   lay('sand',[[-125.5,27],[-116.5,27],[-116,36],[-125,36]]);
   put('climber',-121,32.5,0);
   put('swings',-111.5,31,80);
@@ -871,9 +911,11 @@ export function pavingOn({i,j,things:list}, style) {
     for (let k=2; k<shape.length; k++)
       for (const [e,n] of [shape[0],shape[k-1],shape[k]]) corners.push([e*100-east,n*100-north]);
   }
+  // Tiles of half a metre, in line with the hall.
+  const slabs = {from:[-east,-north],turn:-.075,size:50,half:true};
   // Yards of asphalt become cobbles in the styles that repaint the streets.
   return [...layers].map(([ground,{layer,corners}]) =>
-    [looks[style][ground],corners,undefined,{layer,fixed:ground !== 'hard'}]);
+    [looks[style][ground],corners,ground === 'tiles' ? slabs : undefined,{layer,fixed:ground !== 'hard'}]);
 }
 
 // ---------- drawing ----------
