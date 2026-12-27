@@ -23,6 +23,8 @@ let hill, medievalStreets = false;
 // Gravity and the speed off the trampoline, in units and seconds.
 const earth = {gravity:20,leap:16};
 let {gravity,leap} = earth;
+// The speed off the jumping pillow by the school.
+const bounce = 12;
 function hillHeight(point) {
   return medievalStreets && hill && !floors[cell(point)] ? hill.height(point) : 0;
 }
@@ -255,7 +257,7 @@ let onTakeOff = () => {};
 function takeOff() {
   if (velocity || elevation!==floorAt(position)) return;
   leaping = !elevation && trampolines.some(([x,z,r]) => Math.hypot(x-position[0],z-position[1])<r);
-  velocity = leaping ? leap : 8;
+  velocity = leaping ? leap : elevation && town?.springy(position) ? bounce : 8;
   onTakeOff();
 }
 
