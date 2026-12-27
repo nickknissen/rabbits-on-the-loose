@@ -791,7 +791,7 @@ for (const thing of things) {
   filed.get(name).push(thing);
 }
 
-export {things};
+export {things,flats};
 
 export const onPitch = point => pitches.some(ring => inside(ring,point));
 
