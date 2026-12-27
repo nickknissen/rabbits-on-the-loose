@@ -6,5 +6,8 @@ globalThis.rabbitHost = {
   // version:'…' is shown on the start screen: the commit of the game's repository that the site serves.
   // exit:{href, label} shows a link away from the game on the start screen.
   // flight:true lets the rabbit fly after a double jump.
+  // editor opens the world editor at ?editor. Its notes become issues in the public repository at `repository`, with
+  // links to the game at `site`. They say where things are, so a site with a home of its own should leave it out.
+  editor:{repository:'https://github.com/nickknissen/rabbits-on-the-loose',site:'https://nickknissen.github.io/rabbits-on-the-loose/'},
   // joinParty(onArrive, onPresence) lets players meet. It returns {share(state), others()}; index.html shows their use.
 };

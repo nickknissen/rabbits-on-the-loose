@@ -45,6 +45,33 @@ Then open http://localhost:8000.
 - `game/home/` is the home the rabbits live in. It is made up, and `scripts/build_home.py` writes everything in it
   but `home.js`.
 
+## World editor
+
+Add `?editor` to the address, [as here](https://nickknissen.github.io/rabbits-on-the-loose/?editor), to say what should
+be different in the world. Hop or fly around (two quick hops take off), click on something and write a note. *Flere punkter* takes more clicks for
+a line or an area, such as a hedge. *Opret issue*
+opens a new GitHub issue filled in with the notes that are ticked, to be sent from there. Notes stay in the browser.
+
+The issue asks for the label `ready-for-agent`, which GitHub leaves out if the repository does not have it.
+
+To work with such an issue:
+
+- *See it* leads to the view the note was written in, with a star at the place. The same address after `?` works on a copy
+  served from your own machine, to look at the world before and after a change.
+- *Where* is the place as code, `inTown(east, north)` in metres from the middle of the town, or `by(east, south)` in metres
+  from the house, and *On through* the rest of a line or an outline. *Data* is the file with what is there, where the numbers are centimetres east and north.
+- Change `game/town/*.json` in place, only what the note is about. A tree is `[east, north, height, width, kind]`, and
+  a lamp `[east, north]`. The home's files are written by `scripts/build_home.py`, so change that and run it.
+- What belongs in one style, or is drawn and not measured, is in `landmarks.js` and the files of that style.
+- A new thing must not stand in the way of a level: run the tests.
+
+**Skråfoto** in the editor lays Klimadatastyrelsen's oblique aerial photos over the world, seen from where the photo was
+taken. It takes a free key from [Dataforsyningen](https://dataforsyningen.dk/) and the middle of the town in UTM 32 with
+its height over the sea (DVR90). Both stay in the browser. The position is not in this repository on purpose, as it names the
+town, so keep it out of issues and tests as well.
+
+`editor.js` is the page, `notes.js` the text of the issue and `skraafoto.js` the photos. None of them is loaded in play.
+
 ## On another site
 
 `game/` can be served from any folder. A site with the game inside it can serve its own `host.js`, which names the

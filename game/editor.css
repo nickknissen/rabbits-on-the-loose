@@ -1,0 +1,86 @@
+/* The world editor, over the game. editor.js brings it in. */
+#game.editing #world { cursor: crosshair; }
+#skraafoto, #pins { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+#skraafoto > div { position: absolute; top: 0; left: 0; isolation: isolate; transform-origin: 0 0; }
+#skraafoto img { position: absolute; max-width: none; }
+#pins svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+#pins polyline { fill: #d42a3c33; stroke: #d42a3c; stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; }
+#game #pins button {
+  position: absolute;
+  top: -30px;
+  left: -14px;
+  width: 28px;
+  min-height: 0;
+  height: 28px;
+  padding: 0;
+  border: 3px solid white;
+  border-radius: 50% 50% 50% 0;
+  background: #d42a3c;
+  box-shadow: 0 2px 6px #0007;
+  color: white;
+  font: 800 13px/1 Nunito, sans-serif;
+  pointer-events: auto;
+}
+#editor {
+  position: absolute;
+  z-index: 2;
+  top: 72px;
+  right: 12px;
+  width: min(300px, calc(100vw - 24px));
+  max-height: calc(100% - 180px);
+  padding: 10px 14px;
+  overflow: auto;
+  border-radius: 18px;
+  background: #fffae9f2;
+  box-shadow: 0 4px 16px #0004;
+  color: #263f36;
+  font: 600 14px/1.35 Nunito, sans-serif;
+  text-align: left;
+  touch-action: pan-y;
+  user-select: text;
+}
+#editor:not([open]) { width: auto; }
+#editor summary { font: 600 16px Fredoka, sans-serif; cursor: pointer; }
+#game.playing #editor p { margin: 6px 0; padding: 0; background: none; color: inherit; font-size: 13px; }
+#editor form { display: grid; gap: 8px; margin: 8px 0; }
+#editor :is(textarea, input:not([type=checkbox], [type=range])) {
+  display: block;
+  width: 100%;
+  padding: 7px;
+  border: 2px solid #b9c4b4;
+  border-radius: 10px;
+  background: white;
+  color: inherit;
+  /* Smaller, and a phone zooms in on it. */
+  font: 600 16px Nunito, sans-serif;
+}
+#game #editor :is(button, #send) {
+  min-height: 32px;
+  padding: 5px 12px;
+  border-radius: 14px;
+  background: #e2efe2;
+  color: inherit;
+  font: 700 14px Nunito, sans-serif;
+}
+#game #editor :is(button.primary, #send, button[aria-pressed=true]) { background: #167c79; box-shadow: none; color: white; }
+#editor #send { display: block; margin: 8px 0; text-align: center; text-decoration: none; }
+#notes { list-style: none; }
+#notes li { display: flex; gap: 8px; align-items: baseline; margin: 6px 0; }
+#game #editor #notes button {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#notes li:has(input:not(:checked)) button { opacity: .6; }
+#photos { margin-top: 8px; padding-top: 8px; border-top: 1px solid #263f3633; }
+#photo-view > div { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0; }
+#photo-view label { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+#photo-view input { flex: 1; min-width: 0; }
+@media (any-pointer: coarse), (max-width: 600px) {
+  #editor { top: 112px; max-height: calc(100% - 330px); }
+  #game #editor :is(button, #send) { min-height: 44px; }
+}

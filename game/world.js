@@ -105,8 +105,10 @@ function sunny(color, light, strength) {
   return c.setHSL(hsl.h,Math.min(.6,hsl.s*strength),Math.min(.8,hsl.l+light));
 }
 
-function house(scene, {roof, walls, edge, posts, colors, look}, groundAt, finishes) {
+function house(scene, {at, roof, walls, edge, posts, colors, look}, groundAt, finishes) {
   const group = new T.Group();
+  // For editor.js, which tells what was clicked on.
+  group.userData.house = {at,name:look?.name};
   scene.add(group);
   group.position.y = houseGround({walls},groundAt);
   const base = Math.min(...walls.map(w => w[4]));
@@ -948,6 +950,9 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
     } else resetTouches();
   };
 
+  // For scripts/draw_map.js, which draws the 2D map, and for editor.js. A `pose` there places the camera instead of the
+  // rabbit doing it.
+  const stage = {scene,camera,renderer,sun,actors,ground,roof:interior.roof,data,pose:null};
   function draw(now, position, dark, targets, powered, elevation, floor, others = [], flying = false) {
     const [u,v] = position, terrain = groundAt(u,v);
     const width = canvas.clientWidth, h = canvas.clientHeight;
@@ -1033,7 +1038,10 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
     for (const mark of marks.children) mark.position.y = groundAt(mark.position.x,mark.position.z)+mark.userData.rise;
     sun.position.set(u-24,terrain+42,v+16);
     sun.target.position.set(u,terrain,v);
-    if (firstPerson) {
+    if (stage.pose) {
+      clearView([{screens,hedges},...beside]);
+      stage.pose(camera,canvas,zoom);
+    } else if (firstPerson) {
       // Follow deliberate jumps without bouncing the view on every stride.
       camera.position.set(u,terrain+.19+elevation,v);
       camera.rotation.set(eyePitch,yaw,0,'YXZ');
@@ -1117,8 +1125,7 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
     showChasers,
     playBoules,
     resetTouches,
-    // For scripts/draw_map.js, which draws the 2D map.
-    stage: {scene,camera,renderer,sun,actors,ground,roof:interior.roof},
+    stage,
     draw,
     celebrate(color) {
       celebrationColor = color;
@@ -1186,6 +1193,24 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
       zoom = 1;
     },
     get cameraYaw() { return yaw; },
+    // Where the player looks. editor.js puts it in links and takes it from them.
+    get view() { return {yaw,pitch:firstPerson ? eyePitch : pitch,zoom,firstPerson}; },
+    set view(next) {
+      heading = yaw = next.yaw;
+      facing = heading+Math.PI;
+      if (firstPerson) eyePitch = next.pitch;
+      else pitch = next.pitch;
+      zoom = next.zoom;
+    },
+    // Gives the camera back to the rabbit after a `pose` in stage.
+    release() {
+      stage.pose = null;
+      camera.clearViewOffset();
+      camera.up.set(0,1,0);
+      Object.assign(camera,{near:.1,far:170,fov:firstPerson ? eyeFov : 51,aspect:canvas.clientWidth/canvas.clientHeight || 1});
+      camera.updateProjectionMatrix();
+      light();
+    },
     direction(dx,dy,turn,dt,keyboard) {
       const aiming = drag?.mouse && (drag.buttons & 2);
       steered ||= !!(dx || dy || turn || keyboard);
