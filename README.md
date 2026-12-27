@@ -82,6 +82,20 @@ To work with such an issue:
 - What belongs in one style, or is drawn and not measured, is in `landmarks.js` and the files of that style.
 - A new thing must not stand in the way of a level: run the tests.
 
+Take pictures of the views in an issue before and after the change:
+
+```sh
+gh issue view 20 --json body -q .body > /tmp/issue.md
+uv run scripts/take_pictures.py /tmp/issue.md
+```
+
+They come in `pictures/`, which git leaves out, named after their view and then `before` or `after`. Before is where the
+branch left main, and after is the working copy. An address with `?editor` in it can be given instead of a file. `--only after`
+takes half as long, `--style moon` shows another style, `--list` only says which views there are, and `--help` tells the rest.
+
+Drawing takes long without a graphics card. Look at two or three views while working, and take the full set once at the
+end. Run the full browser tests once at the end too, and not at the same time as the pictures.
+
 **Skråfoto** under *Lag* lays Klimadatastyrelsen's oblique aerial photos over the world, seen from where the photo was
 taken. It takes a free key from [Dataforsyningen](https://dataforsyningen.dk/) and the middle of the town in UTM 32 with
 its height over the sea (DVR90). Both stay in the browser. The position is not in this repository on purpose, as it names the
