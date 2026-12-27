@@ -23,21 +23,34 @@ function whereabouts(point) {
     file:`\`game/town/${piece}.json\`, near [${Math.round(east*100)}, ${Math.round(north*100)}] in its centimetres`};
 }
 
-// A view is {at:[east,north,up], yaw, pitch, zoom, style}: `at` in metres in town, and `up` over the ground.
-// `mark` is a point to show in it, the same way.
-export function viewQuery({at,yaw,pitch,zoom,style}, mark) {
+// A view is {at:[east,north], yaw, tilt, far, style}: the place in the middle, in metres in town, seen from `far` metres
+// away and down by `tilt`. `mark` is a point to show in it, with its height over the ground.
+// The links of older issues have `at` with a height as a third number and `look` with a zoom: a rabbit flew around here
+// then, and that was its place. So have the notes from then that are still in a browser.
+export function viewQuery({at,yaw,style,...view}, mark) {
   const list = values => values.map(value => metres(value,2)).join(',');
-  return '?editor&style='+style+'&at='+list(at)+'&look='+list([yaw,pitch,zoom])+(mark ? '&mark='+list(mark) : '');
+  return '?editor&style='+style+'&at='+list(at)
+    +'&look='+list([yaw,...'far' in view ? [view.tilt,view.far] : [view.pitch,view.zoom]])+(mark ? '&mark='+list(mark) : '');
 }
 export function readView(query) {
   const given = new URLSearchParams(query);
-  const list = name => {
-    const values = (given.get(name) || '').split(',').map(Number);
-    return values.length === 3 && values.every(Number.isFinite) ? values : null;
+  const list = (name, ...lengths) => {
+    const text = given.get(name) || '', values = text.split(',').map(Number);
+    return text && lengths.includes(values.length) && values.every(Number.isFinite) ? values : null;
   };
-  const at = list('at'), [yaw,pitch,zoom] = list('look') || [0,0,1];
-  return {style:given.get('style'),mark:list('mark'),
-    view:at && {at,yaw,pitch:Math.max(-1.3,Math.min(1.3,pitch)),zoom:Math.max(.65,Math.min(2.4,zoom))}};
+  const at = list('at',2,3), look = list('look',3);
+  return {style:given.get('style'),mark:list('mark',3),view:at && (at.length === 3 ? behindRabbit(at,look || [0,0,1])
+    : {at,yaw:look?.[0] ?? 0,tilt:look?.[1] ?? .8,far:look?.[2] ?? 60})};
+}
+// What a rabbit saw from `up` metres over the ground, where the camera stood a little behind it, as in world.js.
+function behindRabbit([east,north,up], [yaw,pitch,zoom]) {
+  const angle = Math.min(1.42,(up>.2 ? .63 : .42)+Math.max(-.24,Math.min(.65,pitch)));
+  const away = 3.02*Math.max(.65,Math.min(2.4,zoom)), back = away*Math.cos(angle);
+  const over = away*Math.sin(angle)+Math.max(0,1.3-back)*.72, high = .14+Math.max(0,up)*1.36+over;
+  const tilt = Math.atan2(over,back+Math.min(.95,back*.5+.05)), ahead = (high/Math.tan(tilt)-back)/1.36;
+  return {at:[east-Math.sin(yaw)*ahead,north+Math.cos(yaw)*ahead],yaw,tilt,far:high/Math.sin(tilt)/1.36,
+    // The ground its height was counted from.
+    level:[east,north]};
 }
 
 function describe(note, number, site) {

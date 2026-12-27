@@ -1,6 +1,14 @@
 /* The world editor, over the game. editor.js brings it in. */
-#game.editing #world { cursor: crosshair; }
-#skraafoto, #pins { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+/* Nobody plays here. */
+#game.editing :is(#move-zone, #mute, #goal, #tally, #crowd, #versus, #flight, #discovery, #wayfinder, #board, #controls) { display: none; }
+#game.editing header { left: 12px; width: auto; gap: 8px; }
+#game.editing #fullscreen { position: static; }
+#game.editing { user-select: none; -webkit-user-select: none; }
+#skraafoto, #outlines, #pane, #pins { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
+#skraafoto, #outlines, #pins { pointer-events: none; }
+#pane { cursor: crosshair; touch-action: none; outline-offset: -3px; }
+#pane:not(:focus-visible) { outline: none; }
+#pane.dragging { cursor: grabbing; }
 #skraafoto > div { position: absolute; top: 0; left: 0; isolation: isolate; transform-origin: 0 0; }
 #skraafoto img { position: absolute; max-width: none; }
 #pins svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
@@ -21,13 +29,13 @@
   font: 800 13px/1 Nunito, sans-serif;
   pointer-events: auto;
 }
-#editor {
+.panel {
   position: absolute;
   z-index: 2;
   top: 72px;
   right: 12px;
   width: min(300px, calc(100vw - 24px));
-  max-height: calc(100% - 180px);
+  max-height: calc(100% - 88px);
   padding: 10px 14px;
   overflow: auto;
   border-radius: 18px;
@@ -39,11 +47,12 @@
   touch-action: pan-y;
   user-select: text;
 }
-#editor:not([open]) { width: auto; }
-#editor summary { font: 600 16px Fredoka, sans-serif; cursor: pointer; }
-#game.playing #editor p { margin: 6px 0; padding: 0; background: none; color: inherit; font-size: 13px; }
-#editor form { display: grid; gap: 8px; margin: 8px 0; }
-#editor :is(textarea, input:not([type=checkbox], [type=range])) {
+#layers { right: auto; left: 12px; width: min(270px, calc(100vw - 24px)); }
+#game .panel:not([open]) { width: auto; }
+.panel summary { font: 600 16px Fredoka, sans-serif; cursor: pointer; }
+#game.playing .panel p { margin: 6px 0; padding: 0; background: none; color: inherit; font-size: 13px; }
+.panel form { display: grid; gap: 8px; margin: 8px 0; }
+.panel :is(textarea, input:not([type=checkbox], [type=range])) {
   display: block;
   width: 100%;
   padding: 7px;
@@ -54,7 +63,7 @@
   /* Smaller, and a phone zooms in on it. */
   font: 600 16px Nunito, sans-serif;
 }
-#game #editor :is(button, #send) {
+#game .panel :is(button, #send) {
   min-height: 32px;
   padding: 5px 12px;
   border-radius: 14px;
@@ -62,7 +71,7 @@
   color: inherit;
   font: 700 14px Nunito, sans-serif;
 }
-#game #editor :is(button.primary, #send, button[aria-pressed=true]) { background: #167c79; box-shadow: none; color: white; }
+#game .panel :is(button.primary, #send, button[aria-pressed=true]) { background: #167c79; box-shadow: none; color: white; }
 #editor #send { display: block; margin: 8px 0; text-align: center; text-decoration: none; }
 #notes { list-style: none; }
 #notes li { display: flex; gap: 8px; align-items: baseline; margin: 6px 0; }
@@ -80,7 +89,45 @@
 #photo-view > div { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0; }
 #photo-view label { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
 #photo-view input { flex: 1; min-width: 0; }
-@media (any-pointer: coarse), (max-width: 600px) {
-  #editor { top: 112px; max-height: calc(100% - 330px); }
-  #game #editor :is(button, #send) { min-height: 44px; }
+#photo-view:is([hidden]), #photo-key[hidden] { display: none; }
+#worlds { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0; }
+#switches { display: grid; }
+#switches label { display: flex; gap: 8px; align-items: center; min-height: 28px; cursor: pointer; }
+#switches i { flex: none; width: 12px; height: 12px; border: 1px solid #263f3666; border-radius: 50%; }
+#switches i[style*="none"] { display: none; }
+#switches input {
+  appearance: none;
+  flex: none;
+  width: 34px;
+  height: 20px;
+  border-radius: 10px;
+  background: radial-gradient(circle at 10px, white 7px, #9aa79c 7.5px);
+  cursor: pointer;
+}
+#switches input:checked { background: radial-gradient(circle at 24px, white 7px, #167c79 7.5px); }
+#switches input:focus-visible { outline: 3px solid #ffb117; outline-offset: 1px; }
+#compass { position: absolute; right: 12px; bottom: max(16px, env(safe-area-inset-bottom)); display: grid; gap: 6px; }
+#game #compass button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 0;
+  height: 44px;
+  padding: 0;
+  border-radius: 14px;
+  background: #fffae9f2;
+  box-shadow: 0 2px 8px #0005;
+  color: #263f36;
+  font: 700 22px/1 Fredoka, sans-serif;
+}
+#game #compass button[value=tilt] { font-size: 16px; }
+#game #compass button:disabled { opacity: .45; cursor: default; }
+#compass svg { width: 26px; height: 26px; }
+/* Over the compass. */
+#editor { max-height: calc(100% - 300px); }
+@media (any-pointer: coarse), (max-width: 700px) {
+  .panel { top: 68px; max-height: calc(100% - 300px); }
+  .panel[open] { z-index: 3; }
+  #game .panel :is(button, #send) { min-height: 44px; }
+  #switches label { min-height: 40px; }
 }

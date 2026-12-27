@@ -93,12 +93,11 @@ export async function findPhotos(key, point) {
 }
 
 // Shows photos in `frame`, which covers the canvas. `middle` is the middle of the town in metres east and north in
-// UTM 32, and the height the town's heights count from. `spot` gives the rabbit's place in the same metres from there.
-// `say` is told what is on its way or wrong, and '' when all is well.
-export function openSkraafoto({world,frame,key,middle,spot,say}) {
-  const {stage} = world, sheet = document.createElement('div'), tiles = new Map();
+// UTM 32, and the height the town's heights count from. `say` is told what is on its way or wrong, and '' when all is well.
+export function openSkraafoto({camera,frame,key,middle,say}) {
+  const sheet = document.createElement('div'), tiles = new Map();
   frame.replaceChildren(sheet);
-  let photos = [], photo = null, levels = null, direction = null, searched = null, busy = false, job = null;
+  let photos = [], photo = null, levels = null, direction = null, searched = null, busy = false, job = null, seen = null;
   const inWorld = metres => {
     const [e,n,up] = metres.map((value,i) => (value-middle[i])*100-rabbitHome.place[i]*(i === 2 ? -1 : 1));
     return [75+e*.0136,up*.0136,68.2-n*.0136];
@@ -155,29 +154,38 @@ export function openSkraafoto({world,frame,key,middle,spot,say}) {
       if (!signal.aborted) setTimeout(() => { if (tiles.get(name) === image) tiles.delete(name); },4000);
     }
   }
-  function pose(camera, canvas, zoom) {
-    // The fog would hide it all from up there.
-    Object.assign(stage.scene.fog,{near:1e5,far:2e5});
-    const here = spot().map((value,i) => value+middle[i]), w = canvas.clientWidth, h = canvas.clientHeight;
+  // Places the camera where a photo of `spot`, in metres from the middle of the town, was taken, and lays the photo
+  // under it with that place in the middle. False while there is no photo to look through.
+  function look(spot, metresPerPixel, w, h) {
+    if (!direction) return false;
+    const here = spot.map((value,i) => value+middle[i]);
     const inside = photo && pixelOf(photo,here).every((value,i) => value>600 && value<photo.size[i]-600);
     if (!inside || photo.direction !== direction) {
       const next = choosePhoto(photos,direction,here,600) || choosePhoto(photos,direction,here);
       if (next && next !== photo) show(next);
       else if (!next) search(here);
     }
-    if (!photo) return;
+    if (!photo) return false;
     const {size,focal,shift,at,turn} = photo, [column,row] = pixelOf(photo,here);
     // Pixels of the photo to one on the screen.
-    const scale = .06*zoom/photo.gsd, left = column-w*scale/2, top = row-h*scale/2;
+    const scale = metresPerPixel/photo.gsd, left = column-w*scale/2, top = row-h*scale/2;
     const [u,y,v] = inWorld(at), [ground,high,depth] = inWorld(here), [,up,back] = turn, far = Math.hypot(u-ground,y-high,v-depth);
     camera.position.set(u,y,v);
     camera.up.set(up[0],up[2],-up[1]);
     camera.lookAt(u-back[0],y-back[2],v+back[1]);
-    Object.assign(camera,{fov:Math.atan(size[1]/2/focal)*360/Math.PI,aspect:size[0]/size[1],near:Math.max(1,far-250),far:far+400});
+    Object.assign(camera,{fov:Math.atan(size[1]/2/focal)*360/Math.PI,aspect:size[0]/size[1],
+      near:Math.max(1,far*.3),far:far*3});
     camera.setViewOffset(size[0],size[1],left-shift[0],top+shift[1],w*scale,h*scale);
+    seen = {scale,left,top,w,h};
+    return true;
+  }
+  // Moves the photo to where `look` last placed the camera, and asks for what is in sight of it.
+  function draw() {
+    if (!photo || !seen) return;
+    const {scale,left,top,w,h} = seen;
     sheet.style.transform = `scale(${1/scale}) translate(${-left}px,${-top}px)`;
     if (!levels) return;
-    const level = Math.max(0,Math.min(levels.length-1,Math.floor(Math.log2(scale/window.devicePixelRatio)+.3)));
+    const level = Math.max(0,Math.min(levels.length-1,Math.floor(Math.log2(scale/devicePixelRatio)+.3)));
     const wanted = new Set();
     // The next smaller size lies under it until it is here.
     for (const l of new Set([Math.min(levels.length-1,level+2),level])) {
@@ -196,22 +204,21 @@ export function openSkraafoto({world,frame,key,middle,spot,say}) {
     }
   }
   return {
-    // One of `directions`, or null for the world as the rabbit sees it.
-    look(next) {
+    look,
+    draw,
+    // One of `directions`, or null for the world alone.
+    choose(next) {
       direction = next;
       searched = null;
       frame.hidden = !next;
-      if (!next) {
-        clear();
-        world.release();
-        say('');
-        return;
-      }
-      stage.pose = pose;
-      // Forward is up in the photo.
-      const first = photos.find(item => item.direction === next)?.turn[1];
-      const yaw = first ? Math.atan2(-first[0],first[1]) : {east:-Math.PI/2,south:Math.PI,west:Math.PI/2}[next] || 0;
-      world.view = {...world.view,yaw};
+      if (next) return;
+      clear();
+      say('');
+    },
+    // Which way is up in the photos, as the camera's yaw.
+    get yaw() {
+      const up = photo?.turn[1];
+      return up ? Math.atan2(-up[0],up[1]) : {east:-Math.PI/2,south:Math.PI,west:Math.PI/2}[direction] || 0;
     },
     get showing() { return photo && direction ? {direction:photo.direction,year:photo.year} : null; },
   };

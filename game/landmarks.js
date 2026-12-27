@@ -130,7 +130,7 @@ const facades = {
 };
 
 // Which measured buildings they are, by a point inside each. The tints go over the other styles' own tiles.
-const buildings = [
+export const buildings = [
   {name:'church',at:[[-32,-82.5],[-82,-82]],wall:0xfbf8f0,roof:0x9fb0bd,role:'stone',entrance:[-28.5,-91.5],
     tints:{manga:{roof:0x86e8a6},medieval:{roof:0x9f98a4},moon:{wall:0xe6d2ff,roof:0xffa6e6}}},
   {name:'school',at:[[-19,154],[-19,163],[-49,141],[8,147],[-53,81]],wall:0xe3bd78,roof:0xd2694a,
