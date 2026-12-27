@@ -94,7 +94,17 @@ branch left main, and after is the working copy. An address with `?editor` in it
 takes half as long, `--style moon` shows another style, `--list` only says which views there are, and `--help` tells the rest.
 
 Drawing takes long without a graphics card. Look at two or three views while working, and take the full set once at the
-end. Run the full browser tests once at the end too, and not at the same time as the pictures.
+end, not while the browser tests run.
+
+See what the data has where the notes are:
+
+```sh
+uv run scripts/plot_notes.py /tmp/issue.md
+```
+
+It draws the notes over the roads, houses, hedges, trees and lamps of the town and the things in `landmarks.js`, on a map
+in `pictures/` for each group of notes. It also lists the hedges, trees and things in each outline, with their place in
+their file. The survey sometimes took something else for a hedge, such as a wall.
 
 **Skråfoto** under *Lag* lays Klimadatastyrelsen's oblique aerial photos over the world, seen from where the photo was
 taken. It takes a free key from [Dataforsyningen](https://dataforsyningen.dk/) and the middle of the town in UTM 32 with
@@ -118,6 +128,9 @@ node --test tests/*.test.mjs
 uvx --from playwright==1.60 playwright install chromium
 uvx --with playwright==1.60 --with pytest-playwright pytest tests/browser
 ```
+
+Before a pull request, run all the Node tests, and of `tests/browser/` only the files that have to do with the change.
+`AGENTS.md` tells which those are. CI runs everything on every pull request.
 
 Test what stops or carries the rabbit in `tests/*.test.mjs`, and only what needs the page or the 3D world in
 `tests/browser/`. The tests play in the made-up home. Give a place in town with `inTown`, never in units from a home.
