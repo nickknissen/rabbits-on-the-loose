@@ -36,10 +36,14 @@ Then open http://localhost:8000.
   of it. It keeps still for those who ask their device for reduced motion.
 - A finished level pays its carrots into a purse, and `wardrobe.js` has the hats and scarves they buy, with their
   prices and rules. The shapes are in `styles.js`, and each rabbit wears its own.
+- The way out of a level is through the pause menu. The level that is on is saved every second, and "Fortsæt" goes on
+  with it after leaving it or closing the browser. `saveRun` and `continueRun` in `index.html` must know everything a
+  new kind of level keeps track of.
 - `game/sound.js` makes every sound in the browser as it is needed, with a voice for each style. There are no sound
   files.
 - `game/gamepad.js` lets a gamepad play everything, menus included, by moving the focus between the buttons on
   screen. Buttons go by where they sit, not by letter, and it knows the order an 8BitDo SN30 has them in.
+  The right stick moves the camera, R1 digs and R2 is the rabbit's power. A pad without that stick turns with L and R.
 - `game/town/` is the town, in pieces of 48 metres that are fetched as the rabbit comes near. Distances are in
   centimetres from the middle of the town. The script that makes them is not part of this repository.
 - `game/home/` is the home the rabbits live in. It is made up, and `scripts/build_home.py` writes everything in it

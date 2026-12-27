@@ -82,6 +82,9 @@ def game(page, url):
 # Back to the start menu, and what a test on the shared game must leave as it was.
 START_OVER = """() => {
     if (!game.hidden) leaveGame();
+    // Every level saves itself as it is played.
+    forgetRun();
+    offerRun();
     levels.hidden = wardrobe.hidden = result.hidden = true;
     menu.hidden = false;
     if (styleId !== 'regular') document.querySelector('#styles [value=regular]').click();

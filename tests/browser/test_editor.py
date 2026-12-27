@@ -88,6 +88,12 @@ def test_nobody_plays_in_the_editor(page, url):
     # The rabbit was never put anywhere.
     assert page.evaluate("position === undefined")
     assert page.evaluate("!game.hidden && !canvas.hidden && !held.size && !found.size")
+    # Start on a gamepad pauses, but there is no level to pause.
+    page.evaluate("pause()")
+    assert page.locator("#paused").is_hidden()
+    page.get_by_role("button", name="← Spillet").click()
+    page.wait_for_url(lambda address: "editor" not in address)
+    page.get_by_role("button", name="Snefnug").wait_for()
 
 
 def test_a_note_becomes_an_issue(page, url):

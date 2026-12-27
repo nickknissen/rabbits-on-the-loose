@@ -56,7 +56,7 @@ def test_the_next_level_has_its_buttons(game):
     game.evaluate("elapsed = 20; finishMission()")
     expect(game.locator("#result")).to_have_class("screen finale")
     game.locator("#next").click()
-    for part in ("#back", "#goal", "#tally", "#power"):
+    for part in ("#pause", "#goal", "#tally", "#power"):
         expect(game.locator(part)).to_be_visible()
 
 
@@ -106,7 +106,11 @@ def test_the_town_has_places_to_find_and_things_to_dig_up(game):
         game.keyboard.press("g")
     expect(toast).to_contain_text("Du fandt et stykke farvekridt")
     expect(goal).to_have_text("Fund 2 / 30")
-    game.locator("#back").click()
+    game.locator("#pause").click()
+    # Exploring is not a run to go on with.
+    expect(game.locator("#paused-note")).not_to_contain_text("gemt")
+    game.locator("#leave").click()
+    expect(game.locator("#levels .resume")).to_be_hidden()
     expect(game.get_by_role("img", name="ninjaskolens flagstang")).to_have_text("🥷")
 
 
@@ -379,7 +383,7 @@ def test_the_rabbit_does_a_binky_behind_the_result(game):
     page.wait_for_function("world.antic === 'binky'")
     expect(page.locator("#result")).to_have_class("screen finale")
     expect(page.locator("#world")).to_be_visible()
-    expect(page.locator("#back")).to_be_hidden()
+    expect(page.locator("#pause")).to_be_hidden()
     assert page.evaluate("[elapsed,records[0].Snefnug]") == [12.3, 12.3]
     page.wait_for_function("world.antic !== 'binky'")
     assert page.evaluate("JSON.stringify([position,elevation]) === spot && elapsed === 12.3")
@@ -441,7 +445,7 @@ def test_a_race_is_won_and_the_stars_stay(game):
         page.set_viewport_size({"width": width, "height": height})
         box = page.locator("#versus").bounding_box()
         assert box["x"] >= 0 and box["x"] + box["width"] <= width
-        for other in ("#back", "#fullscreen", "#mute", "#goal", "#tally"):
+        for other in ("#pause","#fullscreen", "#mute", "#goal", "#tally"):
             near = page.locator(other).bounding_box()
             if near:
                 assert (near["x"] + near["width"] <= box["x"] or box["x"] + box["width"] <= near["x"]

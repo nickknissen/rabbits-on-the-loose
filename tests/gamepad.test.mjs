@@ -20,9 +20,28 @@ const chrome = '8Bitdo SNES30 GamePad (Vendor: 2dc8 Product: 2840)';
 
 test('the standard buttons go by where they sit',() => {
   assert.deepEqual([0,1,2,3,8,9].map(i => pressed(xbox,'standard',[i])),names);
-  assert.equal(read(pad(xbox,'standard',[4])).turn,-1);
-  assert.equal(read(pad(xbox,'standard',[7])).turn,1);
-  assert.equal(read(pad(xbox,'standard',[],[0,0,.9,0])).turn,1);
+});
+
+test('with a right stick the shoulder buttons dig, use the power and fly',() => {
+  const pro = '8Bitdo SN30 Pro (Vendor: 2dc8 Product: 6101)';
+  for (const [id,mapping,l1,r1,l2,r2] of [[xbox,'standard',4,5,6,7],[pro,'',6,7,8,9]]) {
+    const at = i => { const {turn,climb,dig,power} = read(pad(id,mapping,[i])); return [turn,climb,dig,power]; };
+    assert.deepEqual([l1,l2,r1,r2].map(at),[[0,1,false,false],[0,-1,false,false],[0,0,true,false],[0,0,false,true]],id);
+    const {lookX,lookY,x,y} = read(pad(id,mapping,[],[0,0,1,0]));
+    assert.deepEqual([lookX,lookY,x,y],[1,0,0,0],id);
+    assert.equal(read(pad(id,mapping,[],[0,0,.1,.1])).lookX,0);
+  }
+  // Chrome on Windows and macOS has the other half of the stick on axis 5.
+  assert.equal(read(pad(pro,'',[],[0,0,0,0,0,-1,0,0,0,9/7])).lookY,-1);
+});
+
+test('without a right stick the shoulder buttons turn',() => {
+  for (const [id,mapping,l,r] of [[chrome,'',6,7],[firefox,'standard',4,5],['USB Joystick','',4,5]]) {
+    assert.deepEqual([l,r].map(i => read(pad(id,mapping,[i])).turn),[-1,1],id);
+    const {climb,dig,power} = read(pad(id,mapping,[r],[0,0,1,1]));
+    assert.deepEqual([climb,dig,power],[1,false,false],id);
+    assert.equal(read(pad(id,mapping,[],[0,0,1,1])).lookX,0,id);
+  }
 });
 
 test('the SN30 has its first button on the right',() => {

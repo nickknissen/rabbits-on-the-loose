@@ -566,8 +566,10 @@ export async function startEditor() {
   // A link leads to the view it was made from, and a photo has a view of its own.
   setUp(view ? null : layersKept.side);
   show();
-  const leave = document.querySelector('#back');
+  // There is no level to pause here, so the button for it leads back to the game.
+  const leave = document.querySelector('#pause');
   leave.textContent = '← Spillet';
+  leave.removeAttribute('aria-keyshortcuts');
   leave.onclick = () => { location.href = location.pathname; };
   requestAnimationFrame(follow);
 }
