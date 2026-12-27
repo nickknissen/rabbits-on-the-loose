@@ -9,7 +9,7 @@ const [
   {cobbles},
   moon,
   {repaint,randomizer},
-  {recognise,clip,clearCourts,onPitch,thingsOn,obstaclesOf,pavingOn,drawLandmarks,shapes},
+  {recognise,clip,clearCourts,onPitch,thingsOn,obstaclesOf,springy,pavingOn,drawLandmarks,shapes},
 ] = await Promise.all([
   import('./grounds.js'+version),
   import('./boundaries.js'+version),
@@ -257,7 +257,7 @@ export function openTown({homeGround,home,hedges,solids,roofsOf}) {
 
   // Whether the ground at a point is here. Elsewhere `groundAt` can only guess.
   const known = (u,v) => within(measured,u,v) || !!partAt(u,v)?.ground;
-  return {groundAt,roofAt,pages,parts,map,limits,known,follow,drawn};
+  return {groundAt,roofAt,pages,parts,map,limits,known,follow,drawn,springy};
 }
 
 // Draws the pieces in sight in the current style, one a frame. `builders` are world.js's own for the neighbourhood.

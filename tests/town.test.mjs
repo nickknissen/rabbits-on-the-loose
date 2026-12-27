@@ -81,3 +81,49 @@ test('the rabbit jumps onto a bench in the schoolyard',async () => {
   assert.ok(walk(true)<.2);
   assert.ok(elevation>.5 && elevation<.8 && !hedgeTops[cell(position)]);
 });
+
+test('the rabbit walks under the covered way at the school',async () => {
+  useStyle('regular');
+  const way = [[-55.3,95],[-55.3,98],[-54.3,113.3],[-43.5,113.3],[-41,143],[-40.5,146]].map(inMetres);
+  await arrive(inMetres([-48,120]),true);
+  // Up to the wall of the building it comes from.
+  assert.ok(!walkable[cell(way[0])]);
+  for (const [k,to] of way.slice(1).entries()) {
+    assert.ok(walkable[cell(to)] && roofAt(to).under>3,`a roof over stop ${k}`);
+    if (!k) stand(to);
+    for (let i=0; i<600; i++) {
+      const far = Math.hypot(to[0]-position[0],to[1]-position[1]);
+      moveRabbit(to[0]-position[0],to[1]-position[1],Math.min(far,.1),1/60);
+    }
+    assert.ok(Math.hypot(to[0]-position[0],to[1]-position[1])<.1,`stop ${k}`);
+  }
+  assert.ok(!walkable[cell(inMetres([-55.78,109.27]))],'a post');
+});
+
+test('the jumping pillow throws the rabbit higher than the ground does',async () => {
+  const hop = () => {
+    takeOff();
+    const from = elevation;
+    let top = from;
+    for (let i=0; i<600 && (velocity || elevation>floorAt(position)); i++) {
+      moveRabbit(0,0,0,1/60);
+      top = Math.max(top,elevation);
+    }
+    return top-from;
+  };
+  for (const style of ['regular','moon']) {
+    useStyle(style);
+    const pillow = inMetres([-63,51.5]), beside = inMetres([-63,45.5]);
+    await arrive(pillow,true);
+    stand(beside.slice());
+    const low = hop();
+    takeOff();
+    for (let i=0; i<400; i++) {
+      const far = Math.hypot(pillow[0]-position[0],pillow[1]-position[1]);
+      moveRabbit(pillow[0]-position[0],pillow[1]-position[1],Math.min(far,.09),1/60);
+    }
+    assert.ok(Math.hypot(pillow[0]-position[0],pillow[1]-position[1])<.1 && elevation>.9,`${style}: up on it`);
+    assert.ok(hop()>low*1.8,style);
+  }
+  useStyle('regular');
+});

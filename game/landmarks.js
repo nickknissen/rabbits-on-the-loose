@@ -319,6 +319,28 @@ const models = {
     for (let y=.2; y<.9; y+=.17) plank(0x59646b,0,y,0,wide,.02,.02);
     for (let s=-wide/2+.4; s<wide/2; s+=.4) plank(0x59646b,s,.5,0,.02,.9,.02);
   },
+  // A volleyball net, high enough to walk under.
+  volley({plank,post},c,style,wide) {
+    for (const side of [-1,1]) post(style === 'medieval' ? c.wood : c.metal,side*wide/2,1.25,0,.12,2.5,.12);
+    plank(0xffffff,0,2.4,0,wide,.09,.05);
+    plank(0xffffff,0,1.45,0,wide,.05,.04);
+    for (let y=1.6; y<2.3; y+=.17) plank(0x59646b,0,y,0,wide,.02,.02);
+    for (let s=-wide/2+.4; s<wide/2; s+=.4) plank(0x59646b,s,1.92,0,.02,.95,.02);
+  },
+  // The low boards around a court for ball games.
+  boards({plank,glow},c,style,wide) {
+    const posts = Math.max(1,Math.round(wide/2));
+    for (let i=0; i<=posts; i++) plank(c.metal,(i/posts-.5)*wide,.55,0,.1,1.1,.12);
+    for (const y of [.28,.72]) plank(c.wood,0,y,0,wide,.38,.06);
+    (style === 'moon' ? glow : plank)(c.second,0,1.06,0,wide,.1,.12);
+  },
+  // Timber around a pit of sand, level with the ground.
+  frame({plank},c,style,wide,deep) {
+    for (const side of [-1,1]) {
+      plank(c.wood,side*wide/2,.03,0,.16,.14,deep+.16);
+      plank(c.wood,0,.03,side*deep/2,wide+.16,.14,.16);
+    }
+  },
   screen({plank,glow},c,style,wide) {
     const posts = Math.max(1,Math.round(wide/2));
     for (let i=0; i<=posts; i++) plank(style === 'regular' ? 0x2f4d63 : c.metal,(i/posts-.5)*wide,1.5,0,.08,3,.08);
@@ -414,10 +436,23 @@ const models = {
       plank(0x2c3136,s,.97,.42,.42,.05,.05);
     }
   },
-  pillow({post},c,style,wide,deep) {
-    const count = 7, colors = [c.second,c.accent,c.third,c.fourth,c.third,c.accent,c.second];
-    for (let i=0; i<count; i++)
-      post(colors[i],((i+.5)/count-.5)*wide,.08,0,wide/count*1.12,deep,1.05-.1*Math.abs(i-3),0,0,Math.PI/2);
+  // Air under a striped skin, flat on top and round at the edges.
+  pillow({plank},c,style,wide,deep) {
+    const count = 7, rows = 12, colors = [c.second,c.accent,c.third,c.fourth,c.third,c.accent,c.second];
+    const up = (s,t) => .8*Math.max(0,1-s**8-t**6)**.4;
+    // Closer together towards the edges, where it is steep.
+    const at = k => Math.sin((k/rows-.5)*Math.PI);
+    for (let i=0; i<count; i++) for (let k=0; k<rows; k++) {
+      const s = (i+.5)/count*2-1, from = at(k), to = at(k+1), low = up(s,from), high = up(s,to), long = (to-from)*deep/2;
+      if (!low && !high) continue;
+      plank(colors[i],s*wide/2,(low+high)/2-.06,(from+to)*deep/4,wide/count,.12,Math.hypot(long,high-low)*1.06,0,0,-Math.atan2(high-low,long));
+    }
+    // Its two sides, in slices under the skin.
+    for (const side of [-1,1]) for (let k=0; k<rows; k++) for (let n=0; n<4; n++) {
+      const [from,to] = [at(k),at(k+1)], [low,high] = [from,to].map(t => up(1-1/count,t));
+      const tall = low+(high-low)*(high>low ? n : n+1)/4;
+      if (tall) plank(colors[0],side*(wide/2-.1),tall/2-.04,(from+(to-from)*(n+.5)/4)*deep/2,.2,tall,(to-from)*deep/8);
+    }
   },
   flowers({plank,round},c) {
     plank(c.wood,0,.1,0,2.2,.2,1.1);
@@ -484,6 +519,9 @@ const bulk = {
   goal:wide => ({poles:[-1,1].map(side => [side*wide/2,0,.08,2.2]),bars:[[-wide/2,wide/2,-1.5,.1,.3]]}),
   hoop:() => ({poles:[[0,-.5,.1,3.2]]}),
   net:wide => ({bars:[[-wide/2,wide/2,0,.05,1]]}),
+  volley:wide => ({poles:[-1,1].map(side => [side*wide/2,0,.08,2.5])}),
+  boards:wide => ({bars:[[-wide/2,wide/2,0,.12,1.1]]}),
+  frame:() => ({}),
   screen:wide => ({bars:[[-wide/2,wide/2,0,.08,3]]}),
   swings:() => ({poles:[-1,1].flatMap(side => [-1,1].map(lean => [side*1.7,lean*.78,.07,1]))}),
   climber:() => ({poles:[-.7,.7].flatMap(a => [-.7,.7].map(b => [a,b,.08,1.3])),bars:[[-.05,.05,2.1,.5,.45]]}),
@@ -492,7 +530,7 @@ const bulk = {
   playhouse:() => ({bars:[[-.25,.25,0,1.5,1.7]]}),
   pickets:wide => ({bars:[[-wide/2,wide/2,0,.14,1]]}),
   bikes:() => ({bars:[[-1.1,1.1,0,1.2,.8]]}),
-  pillow:(wide,deep) => ({bars:[[-(wide-deep)/2,(wide-deep)/2,0,deep*.94,.55]]}),
+  pillow:(wide,deep) => ({bars:Array.from({length:Math.ceil(deep)},(_,i) => [-wide/2+.7,wide/2-.7,i+.5-Math.ceil(deep)/2,1,.75])}),
   flowers:() => ({bars:[[-.6,.6,0,1,.3]]}),
   well:() => ({poles:[[0,0,.92,1.4]]}),
   stall:() => ({bars:[[-.85,.85,0,.85,.75]]}),
@@ -507,6 +545,21 @@ const things = [], flats = [], pitches = [];
 const put = (kind,e,n,turn=0,...sizes) => things.push({kind,at:[e,n],turn:turn*Math.PI/180,sizes});
 // `points` go round a convex shape. Lines lie on top of what they mark.
 const lay = (ground,points,layer=1) => flats.push({ground,points,layer});
+// The same for any outline that does not cross itself, cut into triangles a corner at a time.
+function area(ground, outline) {
+  const turn = ([a,b],[c,d],[e,n]) => (c-a)*(n-b)-(d-b)*(e-a);
+  const left = outline.reduce((sum,[a,b],i) => sum+a*outline[(i+1)%outline.length][1]-b*outline[(i+1)%outline.length][0],0)>0
+    ? outline.slice() : outline.slice().reverse();
+  while (left.length>2) {
+    const i = left.findIndex((b,i) => {
+      const a = left.at(i-1), c = left[(i+1)%left.length];
+      return turn(a,b,c)>=0 && !left.some(p => p !== a && p !== b && p !== c && turn(a,b,p)>=0 && turn(b,c,p)>=0 && turn(c,a,p)>=0);
+    });
+    if (i<0) throw new Error('an outline that crosses itself');
+    lay(ground,[left.at(i-1),left[i],left[(i+1)%left.length]]);
+    left.splice(i,1);
+  }
+}
 const turned = ([e,n],degrees) => {
   const c = Math.cos(degrees*Math.PI/180), s = Math.sin(degrees*Math.PI/180);
   return (a,b) => [e+a*c-b*s,n+a*s+b*c];
@@ -576,11 +629,15 @@ function buildSchool() {
   lay('hard',[[2,121.5],[31,120.5],[31,126.5],[2,130.5]]);
   lay('hard',[[-88,106],[-62,107],[-58.5,178],[-84,178]]);
   lay('hard',[[16,131],[27,131],[28,170],[15,170]]);
-  lay('sand',[[-30,88],[-13,88],[-9,105],[-9,123.5],[-20,123.5],[-26,115.5]]);
-  put('hoop',-40,133,90);
+  // Under the covered way from the southern building to the main one, and along that.
+  area('hard',[[-57.6,97],[-53.3,96.6],[-52.4,111.8],[-41.6,111.1],[-39.1,143.1],[-38.1,143],[-37.3,148],[-42.9,148.8],
+    [-45.4,115.5],[-56.2,116.1]]);
+  area('sand',[[-9.4,85.4],[-7.9,123.5],[-15.3,123.5],[-21.8,119.9],[-22.9,119.8],[-23.1,116],[-22.9,110.8],[-26.8,110.6],
+    [-29.7,88.1]]);
+  put('hoop',-38.9,133,90);
   put('hoop',-27.8,133,-90);
-  outlined((a,b) => [a,b],[-40,126],[-28,140]);
-  stroke([-40,133],[-28,133]);
+  outlined((a,b) => [a,b],[-39,126],[-28,140]);
+  stroke([-39,133],[-28,133]);
   // Hopscotch.
   for (const [e,n] of [[0,0],[0,1],[-.5,2],[.5,2],[0,3],[-.5,4],[.5,4],[0,5]])
     outlined((a,b) => [-9+e+a,133+n+b],[-.5,-.5],[.5,.5]);
@@ -589,12 +646,35 @@ function buildSchool() {
   put('climber',-16.5,108,180);
   put('sandbox',-16.5,117.5,10);
   put('seesaw',-14,101,20);
+  put('climber',-13.5,90,-60);
+  put('playhouse',-26,92.5,40);
+  put('seesaw',-26.5,105,70);
   put('flagpole',-12,128);
   for (const [e,n,turn] of [[-35,117,180],[-30,117,180],[-5,141,180],[-21,126,0]]) put('bench',e,n,turn);
   for (const n of [149,156,163]) put('bikes',22,n,0);
   put('sign',-17,55.8,0,{regular:'SFO',manga:'NINJAKLUB',medieval:'LEGESTUE',moon:'KRATERKLUB'},2.4);
   put('pillow',-63,51.5,-4,12,8);
   put('swings',-23,46,0);
+}
+
+// Asphalt with boards around both ends, and a goal under a basket in each.
+function buildArena() {
+  const corners = [[-139.6,80.6],[-125,79.4],[-121.4,109.1],[-137.4,110.1]], court = turned([-130.9,94.8],-5);
+  area('hard',corners);
+  const board = ([a,b],[c,d]) => put('boards',(a+c)/2,(b+d)/2,Math.atan2(d-b,c-a)*180/Math.PI,Math.hypot(c-a,d-b));
+  corners.forEach((from,i) => {
+    const to = corners[(i+1)%4], long = Math.hypot(to[0]-from[0],to[1]-from[1]);
+    const along = far => [0,1].map(k => from[k]+(to[k]-from[k])*far/long);
+    if (i%2 === 0) return board(from,to);
+    board(from,along(7));
+    board(along(long-7),to);
+  });
+  outlined(court,[-6.6,-12.6],[6.6,12.6]);
+  stroke(court(-6.6,0),court(6.6,0));
+  for (const side of [-1,1]) {
+    put('goal',...court(0,side*12.6),side*90-95,3,2);
+    put('hoop',...court(0,side*13.2),side*90-95);
+  }
 }
 
 function buildSports() {
@@ -626,10 +706,19 @@ function buildSports() {
   outlined(court,[-8.2,-6],[8.2,6]);
   stroke(court(0,-6),court(0,6));
   for (const side of [-1,1]) put('hoop',...court(side*7.6,0),-3.5-side*90);
-  lay('hard',[[-141,80],[-126,80],[-125,100],[-140,100]]);
-  for (const side of [-1,1]) put('goal',-133+side*.3,90+side*8.6,side>0 ? 0 : 180,3,2);
-  lay('sand',[[-153.5,59],[-129.5,56],[-129.5,76],[-151.5,76]]);
-  put('net',-141.3,66.5,90,9);
+  buildArena();
+  const beach = [[-129,55.4],[-128.2,76],[-151.4,77.3],[-152.9,57.5]], volley = turned([-140.4,66.6],-4);
+  area('sand',beach);
+  for (const side of [-1,1]) {
+    outlined(volley,[side*5.85-4,-8],[side*5.85+4,8]);
+    put('volley',...volley(side*5.85,0),-4,8.6);
+  }
+  // Long jump.
+  area('sand',[[-137.1,42.9],[-133.3,42.5],[-134.1,32.8],[-137.9,33]]);
+  put('frame',-135.6,37.8,-4.5,3.8,9.8);
+  // The path of stone flour from the road, past the padel court.
+  area('gravel',[[-138.1,-25.6],[-131.7,-22.3],[-130.9,-8.9],[-130.35,1.6],[-129.3,2.7],[-128.3,17.1],[-128.2,25],[-128,28.8],
+    [-126.8,45.4],[-128.5,45.6],[-130,22.2],[-130.6,8.6],[-132.6,-8],[-133.4,-21]]);
   lay('sand',[[-125.5,27],[-116.5,27],[-116,36],[-125,36]]);
   put('climber',-121,32.5,0);
   put('swings',-111.5,31,80);
@@ -675,6 +764,9 @@ function buildCareHome() {
 function buildCentre() {
   put('sign',-8,21.5,-14,{regular:'FORSAMLINGSHUS',manga:'FESTHUS',medieval:'KRO',moon:'SAMLINGSKUPPEL'},3.8);
   lay('hard',[[-28,4],[6,2.5],[10,12],[-4,16.3],[-27,22]]);
+  // Between the hedges, from the square up towards the school.
+  area('gravel',[[-8.8,43.3],[-13.1,22.9],[-16.3,22.9],[-16.2,24.2],[-25.5,26],[-25.2,33.5],[-16,33],[-15.6,35.9],[-13.5,36.1],
+    [-11.9,42.7],[-9.4,59],[-8.4,69.3],[-6.2,68.7],[-3.9,68.2]]);
   put('flagpole',-11.5,23.5);
   put('bunting',-18,24.4,-8,8);
   for (const e of [-14.5,-5.6]) put('flowers',e,19.6+(-5.6-e)*.2,-12);
@@ -702,6 +794,13 @@ for (const thing of things) {
 export {things};
 
 export const onPitch = point => pitches.some(ring => inside(ring,point));
+
+// Whether a point of the world is on the jumping pillow.
+export const springy = ([u,v]) => things.some(({kind,at:[e,n],turn,sizes:[wide,deep]}) => {
+  if (kind !== 'pillow') return false;
+  const a = (u-townX(e*100))/metre, b = (townZ(n*100)-v)/metre, c = Math.cos(turn), s = Math.sin(turn);
+  return Math.abs(a*c+b*s)<wide/2 && Math.abs(b*c-a*s)<deep/2;
+});
 
 // Takes away what the survey mistook for trees and hedges: goals, and the fences and nets of the courts.
 export function clearCourts(data) {

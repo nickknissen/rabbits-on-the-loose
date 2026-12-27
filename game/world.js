@@ -464,10 +464,14 @@ function neighborhoodRoofs(houses,groundAt) {
 // What the rabbit cannot walk through in one of the files with houses, trees and hedges.
 function solids(data, houses) {
   return {
-    trunks: data.trees.map(tree => {
-      const [a,b,,r,kind] = tree;
-      return [x(a),z(b),kind === 'spruce' ? Math.max(.1,height(r)*.022) : kind === 'apple' ? .16 : .33,bareTrunk(tree)];
-    }),
+    trunks: [
+      ...data.trees.map(tree => {
+        const [a,b,,r,kind] = tree;
+        return [x(a),z(b),kind === 'spruce' ? Math.max(.1,height(r)*.022) : kind === 'apple' ? .16 : .33,bareTrunk(tree)];
+      }),
+      // The posts under a roof without walls.
+      ...houses.flatMap(({walls,posts}) => posts.map(([a,b,top]) => [x(a),z(b),.1,height(top-Math.min(...walls.map(w => w[4])))])),
+    ],
     hedges: [
       ...data.hedges.flatMap((line,index) => line.slice(1).map(([a,b,,w],i) =>
         ({points:[[x(line[i][0]),z(line[i][1])],[x(a),z(b)]],width:height(Math.max(w,line[i][3])),
