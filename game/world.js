@@ -950,9 +950,34 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
     } else resetTouches();
   };
 
-  // For scripts/draw_map.js, which draws the 2D map, and for editor.js. A `pose` there places the camera instead of the
-  // rabbit doing it.
-  const stage = {scene,camera,renderer,sun,actors,ground,roof:interior.roof,data,pose:null};
+  // For scripts/draw_map.js, which draws the 2D map, and for editor.js.
+  const stage = {scene,camera,renderer,sun,actors,ground,roof:interior.roof,data,stands:outskirts.has};
+  // The world from above and without a rabbit, for editor.js, from wherever it placed the camera: the pieces of the town
+  // within `reach` of a point, with shadows as far as `shade`. Says whether another piece was built.
+  let shaded = '';
+  function overlook(now, point, reach, shade) {
+    const width = canvas.clientWidth, h = canvas.clientHeight, ratio = renderer.getPixelRatio();
+    if (Math.floor(width*ratio) !== canvas.width || Math.floor(h*ratio) !== canvas.height) renderer.setSize(width,h,false);
+    actors.visible = false;
+    const made = outskirts.follow(point,style,reach);
+    // So many pieces take long to draw, and nothing that moves here casts a shadow worth drawing them twice for.
+    const wide = 2**(Math.ceil(Math.log2(shade/32)*2)/2), [u,v] = point.map(value => Math.round(value/8)*8);
+    const casting = [u,v,wide,style.id].join();
+    renderer.shadowMap.autoUpdate = false;
+    if (made || casting !== shaded) {
+      const terrain = groundAt(u,v), {shadow} = sun, side = 32*wide;
+      shaded = casting;
+      renderer.shadowMap.needsUpdate = true;
+      sun.position.set(u-24*wide,terrain+42*wide,v+16*wide);
+      sun.target.position.set(u,terrain,v);
+      Object.assign(shadow.camera,{left:-side,right:side,top:side,bottom:-side,far:115*wide});
+      shadow.camera.updateProjectionMatrix();
+    }
+    // As if indoors, where nothing drifts in the air.
+    theme?.animate(now,camera,point,true);
+    renderer.render(scene,camera);
+    return !!made;
+  }
   function draw(now, position, dark, targets, powered, elevation, floor, others = [], flying = false) {
     const [u,v] = position, terrain = groundAt(u,v);
     const width = canvas.clientWidth, h = canvas.clientHeight;
@@ -1038,10 +1063,7 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
     for (const mark of marks.children) mark.position.y = groundAt(mark.position.x,mark.position.z)+mark.userData.rise;
     sun.position.set(u-24,terrain+42,v+16);
     sun.target.position.set(u,terrain,v);
-    if (stage.pose) {
-      clearView([{screens,hedges},...beside]);
-      stage.pose(camera,canvas,zoom);
-    } else if (firstPerson) {
+    if (firstPerson) {
       // Follow deliberate jumps without bouncing the view on every stride.
       camera.position.set(u,terrain+.19+elevation,v);
       camera.rotation.set(eyePitch,yaw,0,'YXZ');
@@ -1127,6 +1149,7 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
     resetTouches,
     stage,
     draw,
+    overlook,
     celebrate(color) {
       celebrationColor = color;
       celebrationUntil = performance.now()+4000;
@@ -1193,24 +1216,6 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
       zoom = 1;
     },
     get cameraYaw() { return yaw; },
-    // Where the player looks. editor.js puts it in links and takes it from them.
-    get view() { return {yaw,pitch:firstPerson ? eyePitch : pitch,zoom,firstPerson}; },
-    set view(next) {
-      heading = yaw = next.yaw;
-      facing = heading+Math.PI;
-      if (firstPerson) eyePitch = next.pitch;
-      else pitch = next.pitch;
-      zoom = next.zoom;
-    },
-    // Gives the camera back to the rabbit after a `pose` in stage.
-    release() {
-      stage.pose = null;
-      camera.clearViewOffset();
-      camera.up.set(0,1,0);
-      Object.assign(camera,{near:.1,far:170,fov:firstPerson ? eyeFov : 51,aspect:canvas.clientWidth/canvas.clientHeight || 1});
-      camera.updateProjectionMatrix();
-      light();
-    },
     direction(dx,dy,turn,dt,keyboard) {
       const aiming = drag?.mouse && (drag.buttons & 2);
       steered ||= !!(dx || dy || turn || keyboard);

@@ -3,7 +3,7 @@ import {readdir} from 'node:fs/promises';
 import {test} from 'node:test';
 import {files,load,root} from './game.mjs';
 
-const names = (await readdir(new URL('town/',root))).filter(name => name.endsWith('.json')).map(name => name.slice(0,-5));
+const names = (await readdir(new URL('town/',root))).filter(name => /^-?\d+_-?\d+\.json$/.test(name)).map(name => name.slice(0,-5));
 const pieces = new Map(await Promise.all(names.map(async name => [name,await load(`town/${name}.json`)])));
 const houses = [...pieces.values()].flatMap(piece => piece.houses);
 

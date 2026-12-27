@@ -138,20 +138,21 @@ export function openTown({homeGround,home,hedges,solids,roofsOf}) {
     }
   }
 
-  // Asks for the pieces in sight, nearest first, and lets go of those left behind.
+  // Asks for the pieces in sight, nearest first, and lets go of those left behind. editor.js sees further than play.
   let last;
-  function follow(position) {
-    if (last && Math.hypot(position[0]-last[0],position[1]-last[1])<2 && performance.now()-last[2]<5000) return;
-    last = [...position,performance.now()];
+  function follow(position, reach = sight) {
+    if (last && Math.hypot(position[0]-last[0],position[1]-last[1])<2 && reach === last[3] && performance.now()-last[2]<5000) return;
+    last = [...position,performance.now(),reach];
+    const rings = Math.ceil(reach/side)+1;
     const [i,j] = spot(position), wanted = [], ring = part => Math.max(Math.abs(part.i-i),Math.abs(part.j-j));
     // Two pieces each way, as the obstacles in a piece also come from those around it.
     const leaving = !covers(deep,{west:position[0],east:position[0],north:position[1],south:position[1]});
-    for (let a=i-3; a<=i+3; a++) for (let b=j-3; b<=j+3; b++) {
+    for (let a=i-rings; a<=i+rings; a++) for (let b=j-rings; b<=j+rings; b++) {
       if (!exists(a,b) || parts.has(key(a,b))) continue;
       const part = {name:key(a,b),i:a,j:b,box:boxOf(a,b)}, far = distance(part.box,position);
-      if (leaving && ring(part)<3 || far<sight && !covers(drawn,part.box)) wanted.push([far,part]);
+      if (leaving && ring(part)<3 || far<reach && !covers(drawn,part.box)) wanted.push([far,part]);
     }
-    for (const [name,part] of parts) if (ring(part)>3) parts.delete(name);
+    for (const [name,part] of parts) if (ring(part)>rings) parts.delete(name);
     wanted.sort((a,b) => a[0]-b[0]);
     for (const [,part] of wanted) {
       parts.set(part.name,part);
@@ -236,6 +237,12 @@ export function openTown({homeGround,home,hedges,solids,roofsOf}) {
         if (part?.first === undefined) return 0;
         return part.first+Math.round((v-part.box.north)*resolution)*cells+Math.round((u-part.box.west)*resolution);
       },
+      // What stops the rabbit in any piece, for editor.js: `walkable` is 0 there, in rows of `cells`. Null until the
+      // pieces around it are here.
+      survey(part) {
+        const all = around(part);
+        return all && {...survey(part,all,tracer,hedgeHeight),cells};
+      },
     };
   }
 
@@ -248,7 +255,9 @@ export function openTown({homeGround,home,hedges,solids,roofsOf}) {
     return null;
   }
 
-  return {groundAt,roofAt,pages,parts,map,limits};
+  // Whether the ground at a point is here. Elsewhere `groundAt` can only guess.
+  const known = (u,v) => within(measured,u,v) || !!partAt(u,v)?.ground;
+  return {groundAt,roofAt,pages,parts,map,limits,known,follow,drawn};
 }
 
 // Draws the pieces in sight in the current style, one a frame. `builders` are world.js's own for the neighbourhood.
@@ -309,9 +318,9 @@ export function townscape(scene, {parts,groundAt}, renderer, {garden,house,finis
 
   return {
     // Returns the piece built in this frame, if any.
-    follow(position, style) {
+    follow(position, style, reach = sight) {
       for (const [name,{part}] of standing) if (parts.get(name) !== part) drop(name);
-      let next, best = sight;
+      let next, best = reach;
       for (const part of parts.values()) {
         if (!part.data || standing.has(part.name) || covers(drawn,part.box)) continue;
         // Along the neighbourhood's edge a piece may have nothing of its own.
@@ -324,6 +333,7 @@ export function townscape(scene, {parts,groundAt}, renderer, {garden,house,finis
       standing.set(next.name,made);
       return made;
     },
+    has:name => standing.has(name),
     // The pieces around a point, for the camera to look past.
     near(position) {
       return [...standing.values()].filter(({part}) => distance(part.box,position)<12);

@@ -1269,7 +1269,7 @@
   };
 
   // Flying, only where host.js allows it: a double jump takes off or lands, R and C or the buttons climb and sink.
-  const flightAllowed = !!rabbitHost.flight || editing;
+  const flightAllowed = !!rabbitHost.flight;
   const flightBar = document.querySelector('#flight');
   const heightReadout = document.querySelector('#flight-height');
   const verticalPointers = new Map();
@@ -2214,7 +2214,7 @@
   } finally {
     game.dataset.ready = world ? '3d' : 'map';
   }
-  if (editing && world) (await import('./editor.js')).startEditor();
+  if (editing && world) await (await import('./editor.js')).startEditor();
 </script>
 </body>
 </html>
