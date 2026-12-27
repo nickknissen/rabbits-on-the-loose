@@ -471,6 +471,33 @@
     #portrait { width: 138px; height: 138px; }
     #clothes { grid-template-columns: 1fr 1fr; }
   }
+  /* Back into the level that was left, or was on when the browser closed. */
+  .resume { display: flex; align-items: center; justify-content: center; gap: 8px; width: fit-content; max-width: 100%; font-size: 21px; line-height: 1.2; }
+  .sheet .resume { margin: 14px auto 18px; }
+  /* The rabbits make room for it on a wide screen. */
+  #menu:has(.resume:not([hidden])) .choice { width: min(42vw, 32vh, 380px); }
+  @media (max-height: 540px) {
+    #menu:has(.resume:not([hidden])) { gap: 8px; padding-block: 10px; }
+    #menu:has(.resume:not([hidden])) .choice { width: min(42vw, 41vh); }
+    #menu:has(.resume:not([hidden])) #prompt { display: none; }
+    #menu .resume { padding-block: 5px; font-size: 17px; }
+  }
+  .resume .bunny { flex: none; width: 46px; margin-block: -8px; }
+  #paused {
+    margin: auto;
+    width: min(400px, 92vw);
+    padding: 20px;
+    border: 4px solid white;
+    border-radius: 30px;
+    background: #fff9e7;
+    color: #263f36;
+    text-align: center;
+  }
+  #paused::backdrop { background: #142b25a8; }
+  #paused[data-style="manga"] { border-color: #1d1a2e; box-shadow: 8px 8px #1d1a2e; }
+  #paused h2, #paused p { margin: 0 0 12px; }
+  #paused div { display: grid; gap: 14px; }
+  #paused button { min-height: 52px; font-size: 20px; }
   .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin: 14px 0 6px; }
   .primary, #power { background: #167c79; color: white; box-shadow: 0 4px #164e48; }
   #power.fast { background: #7844a1; box-shadow: 0 4px #532e6f; }
@@ -786,6 +813,7 @@
     <button class="choice" aria-label="Snefnug"><span class="bunny"></span><strong>Snefnug</strong><small>🧭 Viser vej<br>⛏️ Graver hurtigt</small></button>
     <button class="choice" aria-label="Stormy"><span class="bunny stormy"></span><strong>Stormy</strong><small>⚡ Løber hurtigt<br>☁️ Hopper langt</small></button>
   </div>
+  <button class="pill primary resume" hidden></button>
   <small id="version" hidden></small>
 </main>
 <main class="screen" id="levels" hidden>
@@ -795,6 +823,7 @@
       <h2>Vælg bane</h2>
       <button class="pill carrots" id="dress-up">Tøj <img src="carrot.svg" alt="Gulerødder"> <span></span></button>
     </div>
+    <button class="pill primary resume" hidden></button>
     <div id="styles" role="group" aria-label="Vælg verden" hidden></div>
     <div id="missions"></div>
     <div id="collection">
@@ -851,7 +880,9 @@
   <canvas id="world" tabindex="-1" hidden></canvas>
   <div id="move-zone"></div>
   <header>
-    <button class="pill" id="back">← Baner</button>
+    <button class="pill" id="pause" aria-keyshortcuts="Escape">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor" style="vertical-align:-2px"><path d="M5 3h5v18H5zM14 3h5v18h-5z"/></svg>
+      Pause</button>
     <button class="pill" id="fullscreen" aria-label="Fuld skærm" aria-pressed="false" aria-keyshortcuts="H" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
         <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>
@@ -897,6 +928,15 @@
     <p id="help">Brug piletasterne for at hoppe.</p>
   </div>
 </main>
+<dialog id="paused" aria-labelledby="paused-title">
+  <h2 id="paused-title">Pause</h2>
+  <p id="paused-note"></p>
+  <div>
+    <button class="pill primary" id="play-on">▶ Spil videre</button>
+    <button class="pill" id="paused-mute"></button>
+    <button class="pill" id="leave">🥕 Alle baner</button>
+  </div>
+</dialog>
 <script src="host.js"></script>
 <script src="sound.js"></script>
 <script src="home/home.js"></script>
@@ -1617,6 +1657,7 @@
   }
   function finishRace(won) {
     leaveGame();
+    forgetRun();
     const before = duration(), name = otherRabbit(), record = records[level] || {}, tips = [];
     if (won) {
       sound.finish();
@@ -1644,6 +1685,11 @@
     (!won ? document.querySelector('#retry') : next.hidden ? again : next).focus();
   }
 
+  function deliver() {
+    clearTargets();
+    targets = [target(mission.delivery.point,0,true,true)];
+    goal.textContent = 'Aflever ved ' + mission.delivery.place;
+  }
   function goHome() {
     clearTargets();
     const {point,place} = mission.goal || {point:home};
@@ -1696,11 +1742,8 @@
     counter.classList.add('pickup');
     if (mission.race) return checkRace();
     const returning = targets[0]?.returning;
-    if (!remainingPoints.length && mission.delivery) {
-      clearTargets();
-      targets = [target(mission.delivery.point,0,true,true)];
-      goal.textContent = 'Aflever ved ' + mission.delivery.place;
-    } else if (!remainingPoints.length || (mission.capacity && collected%mission.capacity===0)) {
+    if (!remainingPoints.length && mission.delivery) deliver();
+    else if (!remainingPoints.length || (mission.capacity && collected%mission.capacity===0)) {
       goHome();
     } else if (returning) {
       // Someone else found one while this rabbit is on its way home with a full basket.
@@ -1782,6 +1825,8 @@
     if (recharge>0 && recharge<=dt) sound.ready();
     recharge = Math.max(0,recharge-dt);
     refreshHud();
+    if (!flying && !velocity && elevation===floorAt(position)) footing = {position,elevation};
+    if (elapsed>=savedAt+1) saveRun();
     const turn = held.has('KeyD') - held.has('KeyA');
     const right = held.has('KeyE') || held.has('ArrowRight');
     const left = held.has('KeyQ') || held.has('ArrowLeft');
@@ -1852,7 +1897,116 @@
     clearTimeout(discoveryTimer);
     discovery.hidden = true;
     game.hidden = true;
+    if (paused.open) paused.close();
   }
+
+  // The level that is on, saved as it is played, so that neither leaving it nor closing the browser loses it.
+  // There is one, the last played. Exploring has nothing to save but the finds, which are kept already.
+  // `footing` is where the rabbit last stood on something, and `resumedAt` where a saved run goes on from.
+  const runKey = 'rabbit-run-v1-' + rabbitHost.account;
+  let footing = null, resumedAt = null, savedAt = 0;
+  function saveRun() {
+    // A level opened by mistake does not take the place of the one before it.
+    if (game.hidden || !started || mission.explore || (elapsed<10 && !collected)) return false;
+    savedAt = elapsed;
+    const indexes = points => points.map(point => mission.points.indexOf(point));
+    try {
+      localStorage.setItem(runKey,JSON.stringify({style:styleId, level, name:mission.name, points:mission.points.length, rabbit,
+        elapsed, collected, powerLeft, recharge, joinedLate, trace, footing, refuge, scoops:[...scoops], left:indexes(remainingPoints),
+        bound:targets[0]?.picnic ? 'picnic' : targets[0]?.returning ? 'home' : '',
+        hide:mission.hides?.indexOf(hide), rival:rival && {at:rival.at,taken:rival.taken,opponent}}));
+      return true;
+    } catch (error) { return false; }
+  }
+  function forgetRun() {
+    try { localStorage.removeItem(runKey); } catch (error) { /* There was none. */ }
+  }
+  // The saved run, or null if there is none or its level has changed since.
+  function savedRun() {
+    try {
+      const run = JSON.parse(localStorage.getItem(runKey)), stage = levelSets[run.style][run.level];
+      const spotted = point => point === null || point.slice(0,2).every(Number.isFinite);
+      const good = stage.name === run.name && stage.points.length === run.points && ['Snefnug','Stormy'].includes(run.rabbit)
+        && [run.elapsed,run.collected,run.powerLeft,run.recharge].every(Number.isFinite)
+        && run.left.every(i => stage.points[i]) && Array.isArray(run.trace) && Array.isArray(run.scoops)
+        && (run.footing === null || spotted(run.footing.position) && Number.isFinite(run.footing.elevation)) && spotted(run.refuge)
+        && (!stage.hides || stage.hides[run.hide])
+        && (!stage.race || spotted(run.rival.at) && Number.isInteger(run.rival.taken) && Object.hasOwn(race.rivals,run.rival.opponent));
+      return good ? {...run,stage} : null;
+    } catch (error) { return null; }
+  }
+  function offerRun() {
+    const run = savedRun();
+    for (const button of document.querySelectorAll('.resume')) {
+      button.hidden = !run;
+      // The styles are filled in by the module below.
+      button.disabled = !document.querySelector('#styles button');
+      if (run) button.innerHTML = '<i class="bunny' + (run.rabbit === 'Stormy' ? ' stormy' : '') + '"></i><span>▶ Fortsæt ' + run.stage.name + '</span>';
+      button.onclick = continueRun;
+    }
+  }
+  function continueRun() {
+    const run = savedRun();
+    if (!run) return offerRun();
+    rabbit = run.rabbit;
+    if (styleId !== run.style) document.querySelector('#styles [value=' + run.style + ']').click();
+    if (run.rival) opponent = run.rival.opponent;
+    menu.hidden = true;
+    startMission(run.level);
+    ({elapsed,collected,powerLeft,recharge,joinedLate,trace,refuge} = run);
+    savedAt = elapsed;
+    remainingPoints = run.left.map(i => mission.points[i]);
+    for (const [key,count] of run.scoops) scoops.set(key,count);
+    if (run.rival) Object.assign(rival,{at:run.rival.at,taken:run.rival.taken});
+    footing = resumedAt = run.footing;
+    if (footing) ({position,elevation} = footing);
+    if (mission.hides) {
+      hide = mission.hides[run.hide];
+      warmth = Math.hypot(hide[0]-position[0],hide[1]-position[1]);
+      hinted = elapsed;
+    }
+    clearTargets();
+    if (run.bound === 'picnic') deliver();
+    else if (run.bound === 'home') goHome();
+    else showCarrots();
+    followMap();
+    place(player,position);
+    markDigs();
+    score();
+    refreshHud();
+  }
+  // A phone may close the page without another word once it is hidden.
+  window.addEventListener('pagehide',saveRun);
+  document.addEventListener('visibilitychange',() => { if (document.hidden) saveRun(); });
+
+  // The only way out of a level is through the pause menu, so one press never ends it.
+  const paused = document.querySelector('#paused');
+  function showSound() {
+    document.querySelector('#paused-mute').textContent = sound.muted ? '🔇 Lyd fra' : '🔊 Lyd til';
+  }
+  function pause() {
+    if (game.hidden || paused.open || game.classList.contains('editing')) return;
+    window.cancelAnimationFrame(frame);
+    resetInput();
+    document.querySelector('#paused-note').textContent = (mission.name || '')
+      + (saveRun() ? ' er gemt. Du kan altid fortsætte senere.' : '');
+    showSound();
+    paused.showModal();
+    document.querySelector('#play-on').focus();
+  }
+  paused.onclose = () => {
+    if (game.hidden || paused.open) return;
+    window.cancelAnimationFrame(frame);
+    lastTime = performance.now();
+    frame = requestAnimationFrame(tick);
+    if (!canvas.hidden) canvas.focus({preventScroll:true});
+  };
+  document.querySelector('#play-on').onclick = () => paused.close();
+  document.querySelector('#paused-mute').onclick = () => {
+    mute.click();
+    showSound();
+  };
+  document.querySelector('#leave').onclick = () => showLevels();
 
   function showLevels() {
     if (!game.hidden) leaveGame();
@@ -1909,7 +2063,9 @@
       button.onclick = () => locked ? showNext(button) : stage.race ? chooseRival(i) : startMission(i);
       list.append(button);
     });
-    list.children[Math.max(0,recommended)].focus({preventScroll:true});
+    offerRun();
+    const resume = levels.querySelector('.resume');
+    (resume.hidden ? list.children[Math.max(0,recommended)] : resume).focus({preventScroll:true});
   }
   function showNext(locked) {
     const next = document.querySelector('#missions .next');
@@ -1944,7 +2100,8 @@
     position = mission.start || home;
     elevation = velocity = 0;
     leaping = started = arriving = joinedLate = false;
-    elapsed = powerLeft = recharge = collected = 0;
+    elapsed = powerLeft = recharge = collected = savedAt = 0;
+    footing = resumedAt = null;
     power.classList.toggle('fast',rabbit === 'Stormy');
     player.firstElementChild.classList.toggle('stormy', rabbit === 'Stormy');
     player.firstElementChild.style.scale = '1';
@@ -1975,6 +2132,7 @@
 
   function finishMission() {
     leaveGame();
+    forgetRun();
     sound.finish();
     const before = duration();
     elapsed = Math.round(elapsed*10)/10;
@@ -2099,6 +2257,7 @@
   document.querySelector('#change').onclick = () => {
     levels.hidden = true;
     menu.hidden = false;
+    offerRun();
     choices[0].focus({preventScroll:true});
   };
   document.querySelector('#explore').onclick = () => startMission(null,exploration);
@@ -2107,9 +2266,12 @@
   document.querySelector('#retry').onclick = () => startMission(level);
   document.querySelector('#all-levels').onclick = showLevels;
 
-  document.querySelector('#back').onclick = showLevels;
+  document.querySelector('#pause').onclick = pause;
+  offerRun();
   window.addEventListener('keydown', event => {
-    if (game.hidden) return;
+    // Held down, Escape must not close the menu it has just opened.
+    if (paused.open && event.key === 'Escape' && event.repeat) event.preventDefault();
+    if (game.hidden || paused.open) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.code === 'KeyV' && !canvas.hidden && !event.repeat) return perspective.click();
     if (event.code === 'KeyM' && world && !event.repeat) return view3D(canvas.hidden);
@@ -2127,7 +2289,11 @@
       }
       return;
     }
-    if (event.key === 'Escape') return showLevels();
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      if (!event.repeat) pause();
+      return;
+    }
     if (event.code === 'KeyF' && !event.repeat) activate();
     if (event.code === 'KeyG' && !event.repeat) scoop();
     if (movementKeys.has(event.code)) {
@@ -2154,7 +2320,7 @@
     styleId = style.id;
     missions = levelSets[styleId];
     records = progress[styleId];
-    for (const surface of document.querySelectorAll('#menu, #levels, #wardrobe, #result, #game')) surface.dataset.style = style.id;
+    for (const surface of document.querySelectorAll('#menu, #levels, #wardrobe, #result, #game, #paused')) surface.dataset.style = style.id;
     adoptStyle(style);
     styleHint = style.hint || '';
     document.querySelector('#dig-hint').textContent = medievalStreets
@@ -2184,6 +2350,7 @@
   }
   selectStyle(selected);
   picker.hidden = false;
+  offerRun();
 
   const crowd = document.querySelector('#crowd');
   party = await rabbitHost.joinParty?.(name => game.hidden || (announce(name + ' er med i haven!',0x93d9ff), sound.discover()), names => {
@@ -2196,7 +2363,8 @@
     const files = await loadWorld();
     buildGrid(files);
     // The walls have just appeared, perhaps around the rabbit.
-    if (!game.hidden && !walkable[cell(position)]) position = mission.start || home;
+    if (!game.hidden && resumedAt && !started) ({position,elevation} = resumedAt);
+    else if (!game.hidden && !walkable[cell(position)]) position = mission.start || home;
     world = await createWorld(canvas, files);
     world?.setStyle(selected);
     dressRabbits();

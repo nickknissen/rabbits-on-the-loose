@@ -904,6 +904,12 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
       camera.updateProjectionMatrix();
     } else zoom = Math.max(.65,Math.min(2.4,zoom*factor));
   }
+  // Radians to the right and down.
+  function look(right, down) {
+    yaw -= right;
+    if (firstPerson) eyePitch = Math.max(-1.3,Math.min(1.3,eyePitch-down));
+    else pitch = Math.max(-.24,Math.min(.65,pitch+down));
+  }
   const span = () => Math.max(1,Math.hypot(pinch.x-drag.x,pinch.y-drag.y));
   canvas.onpointerdown = event => {
     if (drag && !drag.mouse && !pinch && event.pointerType !== 'mouse') {
@@ -935,9 +941,7 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
     const dx = event.clientX-drag.x, dy = event.clientY-drag.y;
     drag.x = event.clientX;
     drag.y = event.clientY;
-    yaw -= dx*(drag.mouse ? .005 : .009);
-    if (firstPerson) eyePitch = Math.max(-1.3,Math.min(1.3,eyePitch-dy*.004));
-    else pitch = Math.max(-.24,Math.min(.65,pitch+dy*(drag.mouse ? .004 : .006)));
+    look(dx*(drag.mouse ? .005 : .009),dy*(firstPerson || drag.mouse ? .004 : .006));
     if (firstPerson || !drag.mouse || (drag.buttons & 2)) heading = yaw;
   };
   canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = event => {
@@ -1216,6 +1220,12 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
       zoom = 1;
     },
     get cameraYaw() { return yaw; },
+    get cameraPitch() { return firstPerson ? -eyePitch : pitch; },
+    // For the right stick of a gamepad. As with a finger, forward is then where the camera looks.
+    look(right, down) {
+      look(right,down);
+      heading = yaw;
+    },
     direction(dx,dy,turn,dt,keyboard) {
       const aiming = drag?.mouse && (drag.buttons & 2);
       steered ||= !!(dx || dy || turn || keyboard);

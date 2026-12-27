@@ -65,10 +65,9 @@ def test_standard_pad_plays(shared_game, plug):
     page.evaluate("press(2)")
     assert page.evaluate("powerLeft > 0")
 
-    page.evaluate("async () => { pad.buttons[5] = {pressed:true,value:1}; await frames(); }")
-    assert page.evaluate("held.has('KeyD')")
-    page.evaluate("async () => { pad.buttons[5] = {pressed:false,value:0}; await frames(); }")
-    assert page.evaluate("held.size === 0")
+    # R2 is the power too.
+    page.evaluate("async () => { powerLeft = recharge = 0; await press(7); }")
+    assert page.evaluate("powerLeft > 0")
 
     page.evaluate("press(8)")
     assert page.evaluate("canvas.hidden")
@@ -79,13 +78,47 @@ def test_standard_pad_plays(shared_game, plug):
     page.evaluate("press(3)")
 
 
-def test_pad_digs(shared_game, plug):
+def test_right_stick_moves_the_camera(shared_game, plug):
+    page = shared_game
+    play(page)
+    plug()
+    page.evaluate("press(6)")
+    expect(page.locator("#controls .pad-hint")).to_contain_text("Kig")
+    for _ in ("3. person", "1. person"):
+        yaw, pitch, at = page.evaluate("[world.cameraYaw,world.cameraPitch,position]")
+        page.evaluate("tilt({2:1})")
+        page.evaluate("tilt({2:0})")
+        turned = page.evaluate("world.cameraYaw")
+        assert turned < yaw
+        assert page.evaluate("world.cameraPitch") == pitch
+        page.evaluate("tilt({3:1})")
+        page.evaluate("tilt({3:0})")
+        assert page.evaluate("world.cameraPitch") > pitch
+        assert page.evaluate("world.cameraYaw") == turned
+        assert page.evaluate("position") == at
+        page.evaluate("press(3)")
+
+
+def test_small_pad_turns_with_its_shoulder_buttons(shared_game, plug):
+    page = shared_game
+    play(page)
+    plug(SN30, "", [0, 0])
+    page.evaluate("press(6)")
+    expect(page.locator("#controls .pad-hint")).to_contain_text("Drej")
+    page.evaluate("async () => { pad.buttons[7] = {pressed:true,value:1}; await frames(); }")
+    assert page.evaluate("held.has('KeyD')")
+    page.evaluate("async () => { pad.buttons[7] = {pressed:false,value:0}; await frames(); }")
+    assert page.evaluate("held.size === 0")
+
+
+@pytest.mark.parametrize("button", [1, 5])
+def test_pad_digs(shared_game, plug, button):
     page = shared_game
     play(page)
     plug()
     page.evaluate("press(16); press(6)")
     page.evaluate("async () => { position = sandbox.slice(0,2); elevation = floorAt(position); await frames(); }")
-    page.evaluate("async () => { await frames(); discovery.hidden = true; await press(1); }")
+    page.evaluate("async button => { await frames(); discovery.hidden = true; await press(button); }", button)
     expect(page.locator("#discovery")).to_be_visible()
 
 
@@ -139,12 +172,19 @@ def test_menus_from_start_to_a_level_and_back(shared_game, plug):
     expect(page.locator("#game")).to_be_visible()
     expect(page.locator("#controls .pad-hint")).to_contain_text("Hop")
 
-    # Start goes to the buttons on the game's own screen, and back again.
+    # Start opens the pause menu and closes it again, and the way out is not the first choice in it.
     page.evaluate("press(9)")
-    assert page.evaluate("document.activeElement.id") == "back"
+    assert page.evaluate("paused.open && document.activeElement.id") == "play-on"
+    page.evaluate("press(8)")
+    assert page.evaluate("paused.open")
     page.evaluate("press(9)")
-    assert page.evaluate("document.activeElement === canvas && !game.hidden")
+    page.wait_for_function("!paused.open && document.activeElement === canvas && !game.hidden")
     page.evaluate("press(9)")
+    page.evaluate("press(13)")
+    page.evaluate("press(13)")
+    assert page.evaluate("document.activeElement.id") == "leave"
+    # A press just after the level went away is not a choice.
+    page.wait_for_timeout(500)
     page.evaluate("press(0)")
     expect(page.locator("#levels")).to_be_visible()
 
@@ -173,9 +213,9 @@ def test_a_new_menu_needs_nothing_here(shared_game, plug):
 def test_unplugged_in_a_level(shared_game, plug):
     page = shared_game
     play(page)
-    plug()
+    plug(SN30, "", [0, 0])
     page.evaluate("press(16); press(6)")
-    page.evaluate("async () => { pad.buttons[5] = {pressed:true,value:1}; await tilt({0:1}); }")
+    page.evaluate("async () => { pad.buttons[7] = {pressed:true,value:1}; await tilt({0:1}); }")
     assert page.evaluate("stickX === 1 && held.has('KeyD')")
     page.evaluate("async () => { navigator.getGamepads = () => [null]; await frames(); }")
     assert page.evaluate("stickX === 0 && held.size === 0 && !document.documentElement.classList.contains('pad')")
