@@ -25,7 +25,7 @@ jobs:
       # Both parts report, so one failure does not hide another.
       fail-fast: false
       matrix:
-        tests: [test_controls.py test_gamepad.py, test_game.py test_world.py test_wardrobe.py]
+        tests: [test_controls.py test_gamepad.py test_editor.py, test_game.py test_world.py test_wardrobe.py]
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2

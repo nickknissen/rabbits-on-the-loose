@@ -911,6 +911,8 @@
     {href:rabbitHost.exit.href,textContent:rabbitHost.exit.label,hidden:false});
   if (rabbitHost.version) Object.assign(document.querySelector('#version'),
     {textContent:'Version ' + rabbitHost.version,hidden:false});
+  // The world editor, on a site that has one in host.js, at an address with ?editor in it. See editor.js.
+  const editing = !!rabbitHost.editor && new URLSearchParams(location.search).has('editor');
   const board = document.querySelector('#board');
   board.style.setProperty('--shape',width/depth);
   const player = document.querySelector('#player');
@@ -1267,7 +1269,7 @@
   };
 
   // Flying, only where host.js allows it: a double jump takes off or lands, R and C or the buttons climb and sink.
-  const flightAllowed = !!rabbitHost.flight;
+  const flightAllowed = !!rabbitHost.flight || editing;
   const flightBar = document.querySelector('#flight');
   const heightReadout = document.querySelector('#flight-height');
   const verticalPointers = new Map();
@@ -2212,6 +2214,7 @@
   } finally {
     game.dataset.ready = world ? '3d' : 'map';
   }
+  if (editing && world) (await import('./editor.js')).startEditor();
 </script>
 </body>
 </html>
