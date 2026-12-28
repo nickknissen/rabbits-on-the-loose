@@ -359,6 +359,34 @@ const models = {
       plank(c.wood,0,.03,side*deep/2,wide+.16,.14,.16);
     }
   },
+  // A board on edge around gravel or sand.
+  edging({plank},c,style,wide) {
+    plank(c.wood,0,.02,0,wide+.1,.28,.12);
+  },
+  // Four balls thrown at a small one.
+  boules({round},c,style) {
+    round(c.accent,0,.03,0,.08,.08,.08);
+    for (const [s,t] of [[.35,.1],[-.2,.3],[.1,-.4],[-.7,-.15]])
+      round(style === 'medieval' ? c.wood : style === 'moon' ? c.second : 0x9aa3aa,s,.06,t,.16,.16,.16);
+  },
+  fireplace({plank,post,round,tip,glow},c,style) {
+    post(0x4a4541,0,.02,0,1.7,.06,1.7);
+    for (let i=0; i<11; i++) {
+      const a = i*Math.PI/5.5;
+      round(i%2 ? c.stone : 0x8b8f92,Math.cos(a)*.95,.12,Math.sin(a)*.95,.52,.36,.44,-a);
+    }
+    if (style === 'moon') {
+      for (const [s,t,high] of [[0,0,.9],[.28,.16,.5],[-.24,.2,.6],[.02,-.3,.45]]) glow(c.second,s,high/2,t,.18,high,.18,s*9);
+      return;
+    }
+    for (let i=0; i<3; i++) post(0x5b3b26,0,.16+i*.07,0,.15,1.25,.15,i*Math.PI/3,Math.PI/2);
+    for (const [s,t,high] of [[0,0,.8],[.2,.12,.5],[-.18,.14,.55],[.03,-.22,.45]]) tip(s ? 0xff8a2b : 0xffc83d,s,.25+high/2,t,.34,high,.34,s*9);
+    if (style !== 'medieval') return;
+    // A pot over the fire.
+    for (const side of [-1,1]) post(c.wood,side*.8,.75,0,.09,1.5,.09);
+    post(c.wood,0,1.45,0,.08,1.8,.08,0,Math.PI/2);
+    round(c.metal,0,1.05,0,.5,.42,.5);
+  },
   screen({plank,glow},c,style,wide) {
     const posts = Math.max(1,Math.round(wide/2));
     for (let i=0; i<=posts; i++) plank(style === 'regular' ? 0x2f4d63 : c.metal,(i/posts-.5)*wide,1.5,0,.08,3,.08);
@@ -541,6 +569,9 @@ const bulk = {
   volley:wide => ({poles:[-1,1].map(side => [side*wide/2,0,.08,2.5])}),
   boards:wide => ({bars:[[-wide/2,wide/2,0,.12,1.1]]}),
   frame:() => ({}),
+  edging:() => ({}),
+  boules:() => ({}),
+  fireplace:() => ({poles:[[0,0,1.05,.8]]}),
   screen:wide => ({bars:[[-wide/2,wide/2,0,.08,3]]}),
   swings:() => ({poles:[-1,1].flatMap(side => [-1,1].map(lean => [side*1.7,lean*.78,.07,1]))}),
   climber:() => ({poles:[-.7,.7].flatMap(a => [-.7,.7].map(b => [a,b,.08,1.3])),bars:[[-.05,.05,2.1,.5,.45]]}),
@@ -589,6 +620,17 @@ function stroke(a,b,wide=.14) {
 }
 const outlined = (at,[a,b],[c,d]) =>
   [[a,b],[c,b],[c,d],[a,d]].forEach(([p,q],i,all) => stroke(at(p,q),at(...all[(i+1)%4])));
+
+// Boards all the way round, short enough to follow the ground.
+function edged(outline) {
+  outline.forEach(([a,b],i) => {
+    const [c,d] = outline[(i+1)%outline.length], long = Math.hypot(c-a,d-b), count = Math.ceil(long/1.3);
+    for (let k=0; k<count; k++) {
+      const t = (k+.5)/count;
+      put('edging',a+(c-a)*t,b+(d-b)*t,Math.atan2(d-b,c-a)*180/Math.PI,long/count);
+    }
+  });
+}
 
 function football(middle,turn,long,wide) {
   const at = turned(middle,turn), l = long/2, w = wide/2;
@@ -821,7 +863,26 @@ function buildCentre() {
   put('bikes',...front(20,-1.4),-14.2);
 }
 
-for (const build of [buildChurchyard,buildSchool,buildSports,buildKindergarten,buildCareHome,buildCentre]) build();
+function buildSoltoften() {
+  // Under the carports, whose roofs are in the town's files.
+  lay('hard',[[-26.8,-289.6],[-26.2,-292.8],[-20.3,-291.3],[-20.9,-288.8],[-21,-288.4]]);
+  lay('hard',[[-24.1,-300.3],[-23.1,-303.4],[-17.4,-302.1],[-18,-299]]);
+  lay('hard',[[-22.6,-307.5],[-20.8,-313.7],[-14.7,-312],[-15.6,-307.3],[-17.4,-305.8]]);
+  // The green.
+  const sandpit = [[3.9,-422.5],[3.3,-427.5],[12.4,-428.2],[12.7,-423.6]];
+  lay('sand',sandpit);
+  edged(sandpit);
+  put('climber',5.8,-425.1,86);
+  const petanque = [[4.5,-400.7],[-.8,-413.6],[1.8,-414.9],[6.7,-401.9]];
+  lay('gravel',petanque);
+  edged(petanque);
+  put('boules',1.6,-411.6,68);
+  lay('gravel',[[2.5,-418.2],[2.1,-419.3],[.1,-419.2],[-.2,-417.7],[1.2,-416.5],[2,-416.5]]);
+  put('fireplace',1.2,-418);
+  put('bench',9.9,-419,-7);
+}
+
+for (const build of [buildChurchyard,buildSchool,buildSports,buildKindergarten,buildCareHome,buildCentre,buildSoltoften]) build();
 
 const key = ([e,n]) => Math.floor(e/tile)+'_'+Math.floor(n/tile);
 const filed = new Map();

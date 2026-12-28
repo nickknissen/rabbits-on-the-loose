@@ -56,6 +56,7 @@ for (const [name,start,goal] of [
   ['care home',[20,-196],[16,-194]],
   ['village hall',[8,9],[-6,20]],
   ['shop',[7,-16],[24,-15]],
+  ['green at Soltoften',[-19,-405],[4.5,-420]],
 ]) test(`landmarks can be reached on foot: ${name}`,async () => {
   useStyle('regular');
   // The grid grows as the rabbit walks, and from here it has both ends.
@@ -98,6 +99,32 @@ test('the rabbit walks under the covered way at the school',async () => {
     assert.ok(Math.hypot(to[0]-position[0],to[1]-position[1])<.1,`stop ${k}`);
   }
   assert.ok(!walkable[cell(inMetres([-55.78,109.27]))],'a post');
+});
+
+test('the carports at Soltoften are open to the road and closed at the back',async () => {
+  useStyle('regular');
+  await arrive(inMetres([-20,-301]),true);
+  for (const [road,middle,back] of [
+    [[-18,-289],[-23.5,-290.6],[-26.3,-291.2]],
+    [[-15.8,-300],[-20.6,-301.2],[-23.4,-301.9]],
+    [[-13.6,-308.8],[-18.2,-309.6],[-21.5,-310.6]],
+  ].map(points => points.map(inMetres))) {
+    assert.ok(roofAt(middle).under>3);
+    assert.ok(!roofAt(road));
+    stand(road);
+    for (let i=0; i<400; i++) {
+      const far = Math.hypot(middle[0]-position[0],middle[1]-position[1]);
+      moveRabbit(middle[0]-position[0],middle[1]-position[1],Math.min(far,.1),1/60);
+    }
+    assert.ok(Math.hypot(middle[0]-position[0],middle[1]-position[1])<.1);
+    assert.ok(!walkable[cell(back)]);
+  }
+});
+
+test('the hedges on the green at Soltoften stop the rabbit',async () => {
+  useStyle('regular');
+  await arrive(inMetres([-6,-405]),true);
+  for (const point of [[-12.6,-399.2],[.5,-405],[-2.5,-423]]) assert.ok(hedgeTops[cell(inMetres(point))],`${point}`);
 });
 
 test('the jumping pillow throws the rabbit higher than the ground does',async () => {
