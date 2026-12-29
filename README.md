@@ -46,8 +46,14 @@ Then open http://localhost:8000.
   The right stick moves the camera, R1 digs and R2 is the rabbit's power. A pad without that stick turns with L and R.
 - `game/town/` is the town, in pieces of 48 metres that are fetched as the rabbit comes near. Distances are in
   centimetres from the middle of the town. The script that makes them is not part of this repository.
+  `placed.json` there has the gates, tables and other things that take more than `landmarks.js` to draw, in metres. They
+  are only drawn near a home with an `outline`.
 - `game/home/` is the home the rabbits live in. It is made up, and `scripts/build_home.py` writes everything in it
   but `home.js`.
+- `game/surroundings.js` is where a home and the town meet. The files of a home draw everything in the rectangle `drawn`
+  in its `home.js`. A home that stands among others can have an `outline` too, the edge of its own plot, clockwise and
+  convex in centimetres from the house. Its files then need only the plot, and the rest of the rectangle comes from
+  the town.
 
 ## World editor
 
@@ -78,7 +84,8 @@ To work with such an issue:
 - *Where* is the place as code, `inTown(east, north)` in metres from the middle of the town, or `by(east, south)` in metres
   from the house, and *On through* the rest of a line or an outline. *Data* is the file with what is there, where the numbers are centimetres east and north.
 - Change `game/town/*.json` in place, only what the note is about. A tree is `[east, north, height, width, kind]`, and
-  a lamp `[east, north]`. The home's files are written by `scripts/build_home.py`, so change that and run it.
+  a lamp `[east, north]`. A piece can have `paving`, driveways as `[colour, outline]`, and `low_hedge`, the number of a hedge
+  that can be jumped. The home's files are written by `scripts/build_home.py`, so change that and run it.
 - What belongs in one style, or is drawn and not measured, is in `landmarks.js` and the files of that style.
 - A new thing must not stand in the way of a level: run the tests.
 

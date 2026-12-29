@@ -56,7 +56,7 @@ for (const [name,start,goal] of [
   ['care home',[20,-196],[16,-194]],
   ['village hall',[8,9],[-6,20]],
   ['shop',[7,-16],[24,-15]],
-  ['green at Soltoften',[-19,-405],[4.5,-420]],
+  ['green',[-19,-405],[4.5,-420]],
 ]) test(`landmarks can be reached on foot: ${name}`,async () => {
   useStyle('regular');
   // The grid grows as the rabbit walks, and from here it has both ends.
@@ -101,7 +101,7 @@ test('the rabbit walks under the covered way at the school',async () => {
   assert.ok(!walkable[cell(inMetres([-55.78,109.27]))],'a post');
 });
 
-test('the carports at Soltoften are open to the road and closed at the back',async () => {
+test('the carports near the green are open to the road and closed at the back',async () => {
   useStyle('regular');
   await arrive(inMetres([-20,-301]),true);
   for (const [road,middle,back] of [
@@ -121,10 +121,13 @@ test('the carports at Soltoften are open to the road and closed at the back',asy
   }
 });
 
-test('the hedges on the green at Soltoften stop the rabbit',async () => {
+test('the hedges on the green stop the rabbit',async () => {
   useStyle('regular');
   await arrive(inMetres([-6,-405]),true);
   for (const point of [[-12.6,-399.2],[.5,-405],[-2.5,-423]]) assert.ok(hedgeTops[cell(inMetres(point))],`${point}`);
+  // The one between the green and the play area is low enough to jump.
+  const [low,other] = [[.5,-405],[-12.6,-399.2]].map(point => floors[cell(inMetres(point))]);
+  assert.ok(low<1.2 && other>1.8,`${low} and ${other}`);
 });
 
 test('the jumping pillow throws the rabbit higher than the ground does',async () => {

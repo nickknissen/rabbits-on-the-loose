@@ -29,11 +29,20 @@ test('neighbouring pieces share their edge',() => {
 
 test('the pieces hold only geometry',() => {
   for (const piece of pieces.values())
-    assert.deepEqual(Object.keys(piece).sort(),['covers','drains','hedges','houses','lamps','roads','terrain','trees']);
+    assert.deepEqual(Object.keys(piece).filter(key => !['paving','low_hedge'].includes(key)).sort(),
+      ['covers','drains','hedges','houses','lamps','roads','terrain','trees']);
   for (const house of houses) {
-    assert.deepEqual(Object.keys(house).sort(),['at','colors','edge','posts','roof','walls']);
+    // A greenhouse has `glass`.
+    assert.deepEqual(Object.keys(house).filter(key => key !== 'glass').sort(),['at','colors','edge','posts','roof','walls']);
     assert.ok(house.walls.length);
   }
+});
+
+test('what is placed in the town stands on its pieces',async () => {
+  const {gates,tables,caravan,...outlines} = await load('town/placed.json');
+  const points = [...gates.map(({at}) => at),...tables,caravan,...Object.values(outlines).flat()];
+  assert.ok(points.length>20);
+  for (const [e,n] of points) assert.ok(pieces.has(`${Math.floor(e/48)}_${Math.floor(n/48)}`),`${e}, ${n}`);
 });
 
 test('every roof reaches out over its walls',() => {
@@ -41,7 +50,8 @@ test('every roof reaches out over its walls',() => {
     const t = Math.max(0,Math.min(1,((u-a)*(c-a)+(v-b)*(d-b))/((c-a)**2+(d-b)**2 || 1)));
     return Math.hypot(u-a-t*(c-a),v-b-t*(d-b));
   };
-  for (const {roof:{p},walls,edge} of houses) {
+  // A greenhouse stands on its walls.
+  for (const {roof:{p},walls,edge} of houses.filter(({glass}) => !glass)) {
     const rings = edge.map(ring => ring.map(k => [p[3*k],p[3*k+1]]));
     const depths = walls.map(([a,b,c,d]) => Math.min(...rings.flatMap(ring =>
       ring.map((point,i) => toEdge((a+c)/2,(b+d)/2,point,ring[(i+1)%ring.length]))))).sort((a,b) => a-b);

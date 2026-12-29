@@ -863,7 +863,7 @@ function buildCentre() {
   put('bikes',...front(20,-1.4),-14.2);
 }
 
-function buildSoltoften() {
+function buildGreen() {
   // Under the carports, whose roofs are in the town's files.
   lay('hard',[[-26.8,-289.6],[-26.2,-292.8],[-20.3,-291.3],[-20.9,-288.8],[-21,-288.4]]);
   lay('hard',[[-24.1,-300.3],[-23.1,-303.4],[-17.4,-302.1],[-18,-299]]);
@@ -882,7 +882,7 @@ function buildSoltoften() {
   put('bench',9.9,-419,-7);
 }
 
-for (const build of [buildChurchyard,buildSchool,buildSports,buildKindergarten,buildCareHome,buildCentre,buildSoltoften]) build();
+for (const build of [buildChurchyard,buildSchool,buildSports,buildKindergarten,buildCareHome,buildCentre,buildGreen]) build();
 
 const key = ([e,n]) => Math.floor(e/tile)+'_'+Math.floor(n/tile);
 const filed = new Map();
@@ -944,7 +944,7 @@ export function obstaclesOf(list) {
 }
 
 // The part of a convex shape on one side of a line: above `limit` on an axis for 1, below it for -1.
-export function clip(points, axis, limit, side) {
+function clip(points, axis, limit, side) {
   const kept = [];
   points.forEach((a,i) => {
     const b = points[(i+1)%points.length], p = (a[axis]-limit)*side, q = (b[axis]-limit)*side;
