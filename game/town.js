@@ -2,14 +2,15 @@ import * as T from './three.module.min.js';
 
 const version = new URL(import.meta.url).search;
 const [
-  {buildHedges,buildSpruces,terrainSampler,x:homeX,z:homeZ,townX:x,townZ:z},
+  {buildHedges,buildPaving,buildSpruces,terrainSampler,x:homeX,z:homeZ,townX:x,townZ:z},
   {villageBoundaries},
   {outline,forgetOutlines},
   {blossom,joinery},
   {cobbles},
   moon,
   {repaint,randomizer},
-  {recognise,clip,clearCourts,onPitch,thingsOn,obstaclesOf,springy,pavingOn,drawLandmarks,shapes},
+  {onPitch,obstaclesOf,springy,pavingOn,drawLandmarks,shapes},
+  {open,settle},
 ] = await Promise.all([
   import('./grounds.js'+version),
   import('./boundaries.js'+version),
@@ -19,6 +20,7 @@ const [
   import('./moon.js'+version),
   import('./shared.js'+version),
   import('./landmarks.js'+version),
+  import('./surroundings.js'+version),
 ]);
 
 // Square pieces in centimetres east and north of the middle of the town.
@@ -45,63 +47,6 @@ const boxOf = (i,j) => ({west:x(i*size),east:x((i+1)*size),north:z((j+1)*size),s
 const distance = ({west,east,north,south},[u,v]) => Math.hypot(Math.max(west-u,0,u-east),Math.max(north-v,0,v-south));
 const covers = (a,b) => b.west>=a.west && b.east<=a.east && b.north>=a.north && b.south<=a.south;
 
-function unpack({z:heights,colors,...terrain}) {
-  const bytes = text => Uint8Array.from(window.atob(text),c => c.charCodeAt(0)).buffer;
-  return {...terrain,z:new Int16Array(bytes(heights)),
-    colors:Array.from(new Uint16Array(bytes(colors)),c => (c>>11)<<19 | (c>>5 & 63)<<10 | (c & 31)<<3)};
-}
-
-const atHome = ([e,n]) => {
-  const {west,east,north,south} = rabbitHome.drawn;
-  return e>=west && e<=east && n>=south && n<=north;
-};
-// The parts of a triangle outside what the home draws, as triangles.
-function aroundHome(triangle) {
-  const {west,east,north,south} = rabbitHome.drawn, parts = [];
-  let rest = triangle;
-  for (const [axis,limit,side] of [[0,west,-1],[0,east,1],[1,south,-1],[1,north,1]]) {
-    parts.push(clip(rest,axis,limit,side));
-    rest = clip(rest,axis,limit,-side);
-  }
-  return parts.flatMap(part => part.slice(2).flatMap((corner,k) => [part[0],part[k+1],corner]));
-}
-
-// Turns a piece's data from the town's coordinates to the home's, without what the home draws itself.
-function settle(data, hedgesAtHome, datum) {
-  const [east,north,up] = rabbitHome.place, rise = up-datum;
-  const moved = (list,stride,high = 0) => list.map((v,i) => v-(i%stride === 0 ? east : i%stride === 1 ? north : i%stride === 2 ? -high : 0));
-  const pairs = list => Array.from({length:list.length/2},(_,i) => [list[2*i],list[2*i+1]]);
-  const {terrain} = data;
-  Object.assign(terrain,{west:terrain.west-east,north:terrain.north-north,z:terrain.z.map(high => high+up)});
-  data.houses = data.houses.filter(h => !atHome(moved(h.at,2)));
-  for (const h of data.houses) {
-    h.roof.p = moved(h.roof.p,3,rise);
-    h.posts = h.posts.map(post => moved(post,3,rise));
-    h.walls = h.walls.map(([a,b,c,d,foot,tops]) =>
-      [...moved([a,b,c,d],2),foot+rise,tops.map((v,i) => i%2 ? v+rise : v)]);
-  }
-  for (const kind of ['trees','lamps','drains','covers'])
-    data[kind] = data[kind].map(([e,n,...rest]) => [e-east,n-north,...rest]).filter(point => !atHome(point));
-  // A home draws the hedges that begin near it to their end.
-  data.hedges = data.hedges.map(line => line.map(point => moved(point,4)))
-    .filter(line => !line.some(point => atHome(point) || hedgesAtHome.has(point[0]+','+point[1])));
-  for (const road of data.roads) {
-    const corners = pairs(moved(road.triangles,2)), kept = [];
-    for (let i=0; i<corners.length; i+=3) kept.push(...aroundHome(corners.slice(i,i+3)));
-    road.triangles = kept.flat();
-    road.kerbs = road.kerbs.flatMap(line => {
-      const points = pairs(moved(line,2)), runs = [];
-      points.slice(1).forEach((end,i) => {
-        if (atHome(points[i])) return;
-        if (runs.at(-1)?.at(-1) === points[i]) runs.at(-1).push(end);
-        else runs.push([points[i],end]);
-      });
-      return runs.map(run => run.flat());
-    });
-  }
-  data.roads = data.roads.filter(({triangles}) => triangles.length);
-}
-
 // The town around the neighbourhood, in pieces that are fetched as the rabbit comes near. Needs no WebGL.
 // `solids` and `roofsOf` turn a piece's data into obstacles and a roof sampler; `home` is the neighbourhood's own.
 export function openTown({homeGround,home,hedges,solids,roofsOf}) {
@@ -118,11 +63,7 @@ export function openTown({homeGround,home,hedges,solids,roofsOf}) {
       const response = await fetch(new URL('town/'+part.name+'.json'+version,import.meta.url));
       if (!response.ok) throw new Error(part.name);
       const data = await response.json();
-      data.terrain = unpack(data.terrain);
-      Object.assign(data,{hedge_blocks:[],paving:[]});
-      recognise(data.houses);
-      clearCourts(data);
-      part.things = thingsOn(part,data);
+      open(part,data);
       settle(data,hedgesAtHome,homeGround.datum);
       part.ground = terrainSampler(data.terrain);
       part.solids = solids(data,data.houses);
@@ -261,7 +202,7 @@ export function openTown({homeGround,home,hedges,solids,roofsOf}) {
 }
 
 // Draws the pieces in sight in the current style, one a frame. `builders` are world.js's own for the neighbourhood.
-export function townscape(scene, {parts,groundAt}, renderer, {garden,house,finishes,batch,shared}) {
+export function townscape(scene, {parts,groundAt}, renderer, {garden,house,greenhouse,finishes,batch,shared}) {
   for (const shape of shapes) shared.add(shape);
   const standing = new Map();
   let fences, stones;
@@ -288,7 +229,7 @@ export function townscape(scene, {parts,groundAt}, renderer, {garden,house,finis
     const {data,box,i,j} = part, group = new T.Group(), random = randomizer(1+(i+20)*97+(j+20)*7919);
     group.name = 'town';
     scene.add(group);
-    const paving = pavingOn(part,style.id);
+    const paving = [...data.paving,...pavingOn(part,style.id)];
     const bare = ([u,v]) => within(drawn,u,v) || onPitch([(u-x(0))/unit/100,(z(0)-v)/unit/100]);
     const plain = garden(group,{...data,paving},bare,groundAt,{west:box.west,north:box.north,width:side,depth:side,
       flowers:40,random,skip:(u,v) => within(measured,u,v)});
@@ -296,16 +237,14 @@ export function townscape(scene, {parts,groundAt}, renderer, {garden,house,finis
     const natural = group.children.filter(child => child.isInstancedMesh).concat(plain.cherries);
     if (style.id === 'medieval') fences ??= villageBoundaries();
     const hedges = buildHedges(group,data,groundAt,style.id === 'medieval' ? fences : undefined);
-    const screens = data.houses.map(h => house(group,h,groundAt,finishes));
+    const screens = data.houses.map(h => h.glass ? greenhouse(group,h,groundAt) : house(group,h,groundAt,finishes));
     drawLandmarks(group,{list:part.things,houses:data.houses,roofs:part.roofs},groundAt,style.id,batch);
     plain.lights.visible = style.id === 'regular';
     looks[style.id]?.({...plain,group,hedges,screens,natural,random});
     return {part,group,hedges,screens,clearSpruces};
   }
 
-  function drop(name) {
-    const {group} = standing.get(name);
-    standing.delete(name);
+  function release(group) {
     scene.remove(group);
     finishes.release(group);
     forgetOutlines(group);
@@ -314,6 +253,28 @@ export function townscape(scene, {parts,groundAt}, renderer, {garden,house,finis
       if (!shared.has(mesh.geometry)) mesh.geometry.dispose();
       if (mesh.isInstancedMesh) mesh.dispose();
     });
+  }
+  function drop(name) {
+    const {group} = standing.get(name);
+    standing.delete(name);
+    release(group);
+  }
+
+  // The landmarks around a home whose files are for its plot alone. See `fillIn` in surroundings.js.
+  let nearby;
+  function dress({covered,terrain}, style) {
+    if (nearby) release(nearby);
+    nearby = null;
+    if (!covered?.length) return;
+    const streets = [], paving = covered.flatMap(part => pavingOn(part,style.id));
+    nearby = new T.Group();
+    nearby.name = 'nearby';
+    scene.add(nearby);
+    buildPaving(nearby,{roads:[],drains:[],covers:[],terrain,paving},groundAt,streets);
+    drawLandmarks(nearby,{list:covered.flatMap(({things}) => things),houses:[]},groundAt,style.id,batch);
+    if (style.id === 'manga') outline(nearby);
+    if (style.id === 'medieval') looks.medieval({streets});
+    if (style.id === 'moon') for (const material of streets) material.color.setHex(0x8d93c4);
   }
 
   return {
@@ -333,6 +294,7 @@ export function townscape(scene, {parts,groundAt}, renderer, {garden,house,finis
       standing.set(next.name,made);
       return made;
     },
+    dress,
     has:name => standing.has(name),
     // The pieces around a point, for the camera to look past.
     near(position) {

@@ -19,6 +19,7 @@ const [
   {repaint,randomizer},
   rooms,
   {openTown,townscape},
+  {fillIn},
 ] = await Promise.all([
   import('./interior.js'+version),
   import('./grounds.js'+version),
@@ -36,6 +37,7 @@ const [
   import('./shared.js'+version),
   import('./rooms.js'+version),
   import('./town.js'+version),
+  import('./surroundings.js'+version),
 ]);
 
 export {styles};
@@ -489,8 +491,11 @@ export async function loadWorld() {
     if (!response.ok) throw new Error(name);
     return response.json();
   }));
+  if (rabbitHome.outline) await fillIn(data);
   const neighbors = data.houses.filter(h => !isHome(h));
   const homeGround = terrainSampler(data.terrain), home = solids(data,neighbors);
+  home.hedges.push(...data.obstacles?.bars || []);
+  home.trunks.push(...data.obstacles?.poles || []);
   homeGround.datum = data.terrain?.datum;
   const town = openTown({homeGround,home,hedges:data.hedges,solids,roofsOf:neighborhoodRoofs}), {groundAt} = town;
   const homeRoof = roofSampler(model), otherRoofs = neighborhoodRoofs(neighbors,groundAt);
@@ -589,7 +594,7 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
     }
   }
   prepareBoundaries(greenery);
-  const outskirts = townscape(scene,town,renderer,{garden,house,finishes,batch,shared:new Set([box,sphere,crown,cylinder,cone])});
+  const outskirts = townscape(scene,town,renderer,{garden,house,greenhouse,finishes,batch,shared:new Set([box,sphere,crown,cylinder,cone])});
   buildFences(modern,data,groundAt);
   buildTrampolines(modern,data,groundAt);
   const clearSpruces = buildSpruces(scene,data.trees.filter(tree => tree[4] === 'spruce'),groundAt);
@@ -743,6 +748,7 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
     if (style === next) return;
     style = next;
     outskirts.clear();
+    outskirts.dress(data,style);
     beside = [];
     finishes.apply(style);
     if (builders[style.id] && !themes.has(style.id)) themes.set(style.id,builders[style.id]());

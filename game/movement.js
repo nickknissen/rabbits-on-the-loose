@@ -146,7 +146,7 @@ function buildGrid(files) {
     outline(hedge.points,hedge.width/2+.08,i => {
       bushes[i] = Math.max(bushes[i],top);
       floors[i] = bushes[i];
-      hedgeTops[i] = 1;
+      if (!hedge.ledge) hedgeTops[i] = 1;
       walkable[i] = 0;
     });
   }
