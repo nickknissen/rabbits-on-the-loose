@@ -58,7 +58,8 @@ function smallest(mesh) {
   return size;
 }
 
-export function outline(root) {
+// The lines of something `moving` stay on wherever it goes.
+export function outline(root, moving = false) {
   const meshes = [];
   root.traverse(mesh => {
     if (!mesh.isMesh || mesh.name === 'ink' || !mesh.material.isMeshLambertMaterial) return;
@@ -79,7 +80,7 @@ export function outline(root) {
     mesh.add(line);
     mesh.updateWorldMatrix(true,false);
     let center, radius = 0;
-    if (mesh.isInstancedMesh) {
+    if (mesh.isInstancedMesh && !moving) {
       mesh.computeBoundingSphere();
       center = mesh.boundingSphere.center.clone().applyMatrix4(mesh.matrixWorld);
       radius = mesh.boundingSphere.radius*mesh.matrixWorld.getMaxScaleOnAxis();

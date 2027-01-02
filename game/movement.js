@@ -239,6 +239,8 @@ function inDoorway([u,v]) {
 function canEnter(point) {
   // A jumping rabbit keeps its height in the world as the ground slopes underneath it.
   const altitude = elevation + (velocity || elevation ? terrainAt(...position)-terrainAt(...point) : 0);
+  // It hops over the car, but does not run through it.
+  if (car && !car.riding && altitude<drive.height && inCar(point) && !inCar(position)) return false;
   // From a tall cupboard indoors the eaves are close, but the roof is in the way.
   if (roofBelow(point,altitude)) return !roofAt(position) || roofBelow(position)>0;
   if (altitude>2 && altitude>floors[cell(point)]+.04 && altitude+.25>roofAt(point)?.under) return false;
@@ -255,7 +257,7 @@ function canEnter(point) {
 // Set by the page, to hear of every hop. `leaping` tells whether it is off the trampoline.
 let onTakeOff = () => {};
 function takeOff() {
-  if (velocity || elevation!==floorAt(position)) return;
+  if (car?.riding || velocity || elevation!==floorAt(position)) return;
   leaping = !elevation && trampolines.some(([x,z,r]) => Math.hypot(x-position[0],z-position[1])<r);
   velocity = leaping ? leap : elevation && town?.springy(position) ? bounce : 8;
   onTakeOff();
@@ -324,6 +326,123 @@ function moveRabbit(dx,dy,speed,dt,autoJump=false) {
     }
     advanceHeight(dt/steps);
   }
+  // A hop that ends on the car slides off it.
+  if (car && !car.riding && !velocity && elevation<drive.height && inCar(position)) {
+    position = besideCar();
+    elevation = floorAt(position);
+  }
+}
+
+// The small electric car of a level, or null. Its look is in car.js. `at` is its middle, and `facing` is as a rabbit's.
+// `speed` is negative backwards, `steer` goes from -1 to the left to 1 to the right, and `rolled` is how far it has gone.
+let car = null;
+// Lengths are in the game's units, speeds in units a second, `turn` in radians a second. `free` is how fast it goes
+// where no clock runs. In a level it goes `timed`, which is the rabbit's own run, so the stars, the best times
+// and the ghosts mean the same with and without it. `circle` is the tightest it turns, and `reach` how near one gets in.
+const drive = {long:.9, wide:.47, height:.45, free:8, timed:5.5, indoors:2.6, back:3,
+  pull:7, brake:16, roll:4, turn:2.6, circle:.9, reach:.6};
+const newCar = ([x,z,facing]) => ({at:[x,z], facing, speed:0, steer:0, rolled:0, riding:false});
+// Where the car of a level stands as it begins: at home, unless the level is in town or says otherwise in `car`,
+// which is a place as in home.js, or null for none.
+const carOf = stage => stage.car === undefined ? !stage.start && rabbitHome.car || null : stage.car;
+// A point so far ahead of the middle of the car and to the right of it, and the other way around.
+function byCar(ahead, right, {at:[x,z],facing} = car) {
+  const s = Math.sin(facing), c = Math.cos(facing);
+  return [x+ahead*s-right*c,z+ahead*c+right*s];
+}
+function fromCar([u,v]) {
+  const s = Math.sin(car.facing), c = Math.cos(car.facing), a = u-car.at[0], b = v-car.at[1];
+  return [a*s+b*c,b*s-a*c];
+}
+// Whether the rabbit would touch the car there. Its radius is .08, as in the grid.
+function inCar(point) {
+  const [ahead,right] = fromCar(point);
+  return Math.abs(ahead)<drive.long/2+.08 && Math.abs(right)<drive.wide/2+.08;
+}
+// A car keeps to the ground the rabbit walks on, and out of the cage.
+const openTo = point => walkable[cell(point)]>0 && !cage?.at(point) && !(hillHeight(point) && hill.blocked(point));
+function carFits(pose) {
+  const a = drive.long/2-.08, b = drive.wide/2-.08;
+  return [-1,-.5,0,.5,1].every(i => [-1,0,1].every(j => openTo(byCar(i*a,j*b,pose))));
+}
+// A free place to step out: on the driver's side, or else the other, behind or in front.
+function besideCar() {
+  const a = drive.long/2, b = drive.wide/2;
+  for (const [i,j] of [[0,-1],[0,1],[-1,0],[1,0]])
+    if ([.1,.2,.3].every(out => openTo(byCar(i*(a+out),j*(b+out))))) return byCar(i*(a+.3),j*(b+.3));
+  return car.at.slice();
+}
+function canBoard() {
+  if (!car || car.riding || velocity || elevation !== floorAt(position)) return false;
+  const [ahead,right] = fromCar(position).map(Math.abs);
+  return Math.hypot(Math.max(0,ahead-drive.long/2),Math.max(0,right-drive.wide/2))<drive.reach
+    && Math.abs(terrainAt(...position)+elevation-terrainAt(...car.at)-hillHeight(car.at))<.5 && clearSight(position,car.at);
+}
+function climbIn() {
+  Object.assign(car,{riding:true,speed:0});
+  position = car.at;
+  elevation = 0;
+  elevation = floorAt(position);
+}
+function climbOut() {
+  Object.assign(car,{riding:false,speed:0,steer:0});
+  position = besideCar();
+  elevation = floorAt(position);
+}
+// What the driver asks for, as {pull, turn} from -1 to 1, from the direction that the stick or the keys give: x to the
+// right and y down. In 3D the car is steered. A stick held to the side also drives on, so one thumb is enough.
+// On the map the car turns until it goes the way that was pressed.
+function driverWants(x, y, {stick,map}) {
+  const length = Math.min(1,Math.hypot(x,y)), within = value => Math.max(-1,Math.min(1,value));
+  if (!length) return {pull:0,turn:0};
+  if (map) {
+    const aside = Math.atan2(x,y)-car.facing, off = Math.atan2(Math.sin(aside),Math.cos(aside));
+    return {pull:length*(Math.abs(off)>1 ? .4 : 1),turn:within(-2.5*off)};
+  }
+  return {pull:stick ? (y>.8*Math.abs(x) ? -length : length) : -Math.sign(y),turn:within(x)};
+}
+// Drives for `dt` seconds at no more than `top`, and takes the rabbit along. Gives 'bump' when something stops the car.
+function driveCar({pull,turn}, top, dt) {
+  const goal = pull*(pull<0 ? Math.min(drive.back,top) : top), faster = goal*car.speed>=0 && Math.abs(goal)>Math.abs(car.speed);
+  const change = dt*(faster ? drive.pull : pull || Math.abs(car.speed)>top ? drive.brake : drive.roll);
+  const ease = (from, to, most) => from+Math.max(-most,Math.min(most,to-from));
+  car.speed = ease(car.speed,goal,change);
+  car.steer = ease(car.steer,turn,6*dt);
+  const steps = Math.max(1,Math.ceil(Math.abs(car.speed)*dt*resolution*2)), before = Math.abs(car.speed);
+  for (let i=0; i<steps && car.speed; i++) {
+    const way = car.speed*dt/steps, bend = -car.steer*Math.sign(way)*Math.min(Math.abs(car.speed)/drive.circle,drive.turn)*dt/steps;
+    // Along a wall it finds its own way, by turning a little. Where there is none it turns on the spot,
+    // or edges away as it turns, so holding the stick to one side is enough to get free.
+    // A driver who steers decides to which side.
+    const side = Math.abs(car.steer)>.3 ? -Math.sign(car.steer*way) : 0;
+    const tries = [0,-bend,...[.06,.14,.25].flatMap(more => side ? [side*more] : [more,-more])].map(more => [way,bend+more]);
+    const spin = side*drive.turn*dt/steps;
+    if (side) tries.push([0,spin],[-Math.sign(way)*dt/steps,spin]);
+    const found = tries.find(([far,angle]) => {
+      const facing = car.facing+angle;
+      return carFits({at:byCar(far,0,{at:car.at,facing}),facing});
+    });
+    if (!found) {
+      car.speed = 0;
+      break;
+    }
+    car.facing += found[1];
+    car.at = byCar(found[0],0);
+    car.rolled += found[0];
+    if (found[0] !== way) car.speed = Math.sign(car.speed)*Math.min(Math.abs(car.speed),1);
+    else if (found[1] !== bend) car.speed *= .93;
+  }
+  position = car.at;
+  elevation = floorAt(position);
+  if (!car.speed && before>1.5) return 'bump';
+}
+// How the car stands on the ground under its wheels: the height of its middle over the sea, and how far it points up
+// and leans to the right, in radians.
+function carStance() {
+  const a = drive.long*.38, b = drive.wide*.4;
+  const at = (i,j) => { const point = byCar(i*a,j*b); return terrainAt(...point)+hillHeight(point); };
+  const [fl,fr,bl,br] = [at(1,-1),at(1,1),at(-1,-1),at(-1,1)];
+  return {height:(fl+fr+bl+br)/4, pitch:Math.atan2(fl+fr-bl-br,4*a), lean:Math.atan2(fl+bl-fr-br,4*b)};
 }
 
 // What sets the two rabbits apart, beside the power each has in index.html.

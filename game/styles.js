@@ -7,6 +7,9 @@ export const styles = [
     sky:0xace1fc, fog:0xbee8ff, sunlight:0xffebcc, ambient:0xfffaff, bounce:0xffe6cc,
     // The chaser of levels.js: its name in a message, its mark on the map and its look in world.js.
     chaser:{name:'Katten', icon:'🐈', fur:0xd9883a, patch:0xfff1dc, eye:0x3d7a35},
+    // The colors of the car a rabbit drives, and what stands by its windscreen. car.js builds it.
+    car:{paint:0x35c52c, dark:0x2b2e33, hollow:0x15171a, seat:0x33435a, glass:0x4d565f, tyre:0x26282b, rim:0x4a5a6c, stripe:0xe4e8ea,
+      spring:0xd8262c, lamp:0xd6ecff, fog:0xffc98a, metal:0x1f2225, mast:'pipe'},
   },
   {
     id:'manga', label:'Manga', filter:'none',
@@ -14,6 +17,8 @@ export const styles = [
     // `wear` fits what a rabbit wears from wardrobe.js to the costume: how much wider a scarf is and higher a hat sits.
     decorate:festivalDress, wear:{girth:1.1, lift:0, inked:true},
     chaser:{name:'Ræven', icon:'🦊', fur:0xe8642a, patch:0xfff6eb, tail:'bushy'},
+    car:{paint:0xe2402c, dark:0x39345a, hollow:0x1d1a2e, seat:0x2f7fe0, glass:0xbfeaff, tyre:0x3a3650, rim:0xffc83d, stripe:0xffffff,
+      spring:0xffc83d, lamp:0xffffff, fog:0xffd873, metal:0x1d1a2e, mast:'pipe', inked:true},
     map:'map-manga.webp',
     finds:{
       ball:{icon:'🎐',label:'et bortkommet vindspil'},
@@ -36,6 +41,8 @@ export const styles = [
     sky:0xffcd86, fog:0xffdda3, sunlight:0xffc270, ambient:0xffe4bc, bounce:0xb78a78,
     decorate:royalCrown,
     chaser:{name:'Vagthunden', icon:'🐕', fur:0x8a5a34, patch:0x5a3a24, ears:'floppy'},
+    car:{paint:0xb77336, dark:0x5f3820, hollow:0x31252a, seat:0x9d2933, glass:0x8a5a30, stripe:0xffc762,
+      spring:0x31252a, lamp:0xffdf98, fog:0xffc762, metal:0x31252a, wheels:'wood', mast:'pennant', pole:0x754020, flag:0x9d2933},
     horseDrawn:true,
     medievalStreets:true,
     map:'map-medieval.webp',
@@ -61,6 +68,8 @@ export const styles = [
     sky:0x6f5fc0, fog:0x6f5fc0, sunlight:0xffffff, ambient:0xe6e4ff, bounce:0x8d86d8,
     decorate:spaceSuit, wear:{girth:1.14, lift:.52},
     chaser:{name:'Vagtrobotten', icon:'🤖', fur:0xd8dcf4, patch:0x7f86c9, eye:0xff4a3a, robot:true},
+    car:{paint:0xf4f3ff, dark:0x4a5188, hollow:0x262b5c, seat:0xff8a2b, glass:0x8fdcff, tyre:0x7f86ad, rim:0xe9eafb, stripe:0xff8a2b,
+      spring:0xff8a2b, lamp:0x5ef0ff, fog:0xffd873, metal:0x262b5c, mast:'aerial', pole:0x7f86ad, glow:true},
     // A hop rises 5.3 units and lasts 2.7 seconds. `leap` is the speed off the trampoline.
     gravity:6, leap:12,
     gait:{pace:.5,lift:.3},

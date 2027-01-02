@@ -34,6 +34,12 @@ Then open http://localhost:8000.
 - The rabbits move their ears and groom themselves when they stand still, nibble at a carrot they pick up and do a
   binky, a jump for joy, at the end of a level. `enliven` in `world.js` does it for show, and the rules know nothing
   of it. It keeps still for those who ask their device for reduced motion.
+- A small electric car stands by the cage. "Kør" beside it, or `B`, gets a rabbit in and "Stå af" gets it out. It is in the
+  levels at home and in "Gå på opdagelse", and a level can have a `car` of its own in `levels.js`, or `null` for none. Its
+  rules and speeds are in `drive` in `movement.js`: in a level it goes no faster than a rabbit runs, so stars, best times
+  and ghosts stay fair, and it is faster on "opdagelse". It picks up carrots on its way, but those high up and the way into
+  the cage are for a rabbit on foot. `car.js` builds it, from the colors and the few parts that `car` in `styles.js`
+  gives each style.
 - A finished level pays its carrots into a purse, and `wardrobe.js` has the hats and scarves they buy, with their
   prices and rules. The shapes are in `styles.js`, and each rabbit wears its own.
 - The way out of a level is through the pause menu. The level that is on is saved every second, and "Fortsæt" goes on
@@ -43,7 +49,7 @@ Then open http://localhost:8000.
   files.
 - `game/gamepad.js` lets a gamepad play everything, menus included, by moving the focus between the buttons on
   screen. Buttons go by where they sit, not by letter, and it knows the order an 8BitDo SN30 has them in.
-  The right stick moves the camera, R1 digs and R2 is the rabbit's power. A pad without that stick turns with L and R.
+  The right stick moves the camera, R1 digs and R2 is the rabbit's power. The button that digs also gets in and out of the car. A pad without that stick turns with L and R.
 - `game/town/` is the town, in pieces of 48 metres that are fetched as the rabbit comes near. Distances are in
   centimetres from the middle of the town. The script that makes them is not part of this repository.
   `placed.json` there has the gates, tables and other things that take more than `landmarks.js` to draw, in metres. They
@@ -126,7 +132,8 @@ in play. `game/town/relief.json` has the heights for `relief.js`: run `node scri
 ## On another site
 
 `game/` can be served from any folder. A site with the game inside it can serve its own `host.js`, which names the
-player's account, adds a link out of the game and lets players meet, and its own `home/`.
+player's account, adds a link out of the game and lets players meet, and its own `home/`. Without a `car` in its `home.js`
+there is no car.
 
 ## Tests
 
