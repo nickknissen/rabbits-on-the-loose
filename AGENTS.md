@@ -31,6 +31,7 @@ suite on every pull request. Say in the summary which browser tests you ran.
 | `test_gamepad.py` | `gamepad.js`, and moving through the menus with it |
 | `test_pause.py` | the pause menu, and what is saved of a level that is on |
 | `test_car.py` | getting into the car, driving it with every input, and what is saved of it |
+| `test_party.py` | what players who meet see of each other's cars |
 | `test_game.py` | a level in every style, each kind of level, stars, ghosts, races, chasers, sound, idle rabbits, `host.js` |
 | `test_wardrobe.py` | the purse, and buying and wearing clothes |
 | `test_world.py` | how the styles, the home, the town, `landmarks.js` and the map are drawn |

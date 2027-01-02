@@ -212,3 +212,29 @@ test('what the stick, the keys and the map ask of the car',() => {
   assert.equal(map(1,0).turn,-1);
   assert.ok(map(0,-1).pull<1);
 });
+
+test('the others are told of the car once it has left its place',() => {
+  useStyle('regular');
+  car = null;
+  assert.equal(carToShare({}),null);
+  const [x,z,facing] = rabbitHome.car;
+  at([x,z],facing);
+  assert.deepEqual(carToShare({}),{name:'truck',at:[x,z],facing,steer:0,riding:true});
+  climbOut();
+  assert.equal(carToShare({}),null);
+  car.at = [x-2,z];
+  assert.deepEqual([carToShare({}).at,carToShare({}).riding],[[x-2,z],false]);
+  // It arrives as it was sent, and stands on the ground where it is, wherever the player's own car is.
+  const heard = carHeard(JSON.parse(JSON.stringify(carToShare({})))), stance = carStance();
+  assert.deepEqual(heard,carToShare({}));
+  car.at = [x,z];
+  assert.deepEqual(carStance(heard),stance);
+});
+
+test('what another version of the game says of a car is checked',() => {
+  const good = {name:'rocket',at:[1,2],facing:3};
+  assert.deepEqual(carHeard(good),{...good,steer:0,riding:false});
+  assert.deepEqual(carHeard({...good,name:{toString:1},steer:9,riding:'no'}),{...good,name:'',steer:1,riding:false});
+  for (const odd of [undefined,null,true,'car',{},{...good,at:[1]},{...good,at:[1,null]},{...good,at:7},{...good,facing:'x'}])
+    assert.equal(carHeard(odd),null);
+});

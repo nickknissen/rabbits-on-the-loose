@@ -334,6 +334,7 @@ function moveRabbit(dx,dy,speed,dt,autoJump=false) {
 }
 
 // The small electric car of a level, or null. Its look is in car.js. `at` is its middle, and `facing` is as a rabbit's.
+// `name` is which vehicle it is, in `vehicles` in car.js.
 // `speed` is negative backwards, `steer` goes from -1 to the left to 1 to the right, and `rolled` is how far it has gone.
 let car = null;
 // Lengths are in the game's units, speeds in units a second, `turn` in radians a second. `free` is how fast it goes
@@ -341,7 +342,7 @@ let car = null;
 // and the ghosts mean the same with and without it. `circle` is the tightest it turns, and `reach` how near one gets in.
 const drive = {long:.9, wide:.47, height:.45, free:8, timed:5.5, indoors:2.6, back:3,
   pull:7, brake:16, roll:4, turn:2.6, circle:.9, reach:.6};
-const newCar = ([x,z,facing]) => ({at:[x,z], facing, speed:0, steer:0, rolled:0, riding:false});
+const newCar = ([x,z,facing], name = 'truck') => ({name, at:[x,z], facing, speed:0, steer:0, rolled:0, riding:false});
 // Where the car of a level stands as it begins: at home, unless the level is in town or says otherwise in `car`,
 // which is a place as in home.js, or null for none.
 const carOf = stage => stage.car === undefined ? !stage.start && rabbitHome.car || null : stage.car;
@@ -436,11 +437,24 @@ function driveCar({pull,turn}, top, dt) {
   elevation = floorAt(position);
   if (!car.speed && before>1.5) return 'bump';
 }
-// How the car stands on the ground under its wheels: the height of its middle over the sea, and how far it points up
-// and leans to the right, in radians.
-function carStance() {
+// What the other players are told of the car. One that still stands where the level put it is left out: theirs is there.
+function carToShare(stage) {
+  const [x,z] = carOf(stage) || [];
+  if (!car || !car.riding && car.at[0] === x && car.at[1] === z) return null;
+  return {name:car.name, at:car.at, facing:car.facing, steer:car.steer, riding:car.riding};
+}
+// The same from another player, whose game may be older, newer or broken. Null if there is no car to draw.
+function carHeard(sent) {
+  const {name,at,facing,steer,riding} = sent || {};
+  if (!Array.isArray(at) || at.length !== 2 || ![...at,facing].every(Number.isFinite)) return null;
+  return {name:typeof name === 'string' ? name : '', at, facing,
+    steer:Number.isFinite(steer) ? Math.max(-1,Math.min(1,steer)) : 0, riding:riding === true};
+}
+// How the car, or another player's, stands on the ground under its wheels: the height of its middle over the sea, and how
+// far it points up and leans to the right, in radians.
+function carStance(pose = car) {
   const a = drive.long*.38, b = drive.wide*.4;
-  const at = (i,j) => { const point = byCar(i*a,j*b); return terrainAt(...point)+hillHeight(point); };
+  const at = (i,j) => { const point = byCar(i*a,j*b,pose); return terrainAt(...point)+hillHeight(point); };
   const [fl,fr,bl,br] = [at(1,-1),at(1,1),at(-1,-1),at(-1,1)];
   return {height:(fl+fr+bl+br)/4, pitch:Math.atan2(fl+fr-bl-br,4*a), lean:Math.atan2(fl+bl-fr-br,4*b)};
 }

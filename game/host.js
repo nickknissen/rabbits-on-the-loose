@@ -10,4 +10,6 @@ globalThis.rabbitHost = {
   // links to the game at `site`. They say where things are, so a site with a home of its own should leave it out.
   editor:{repository:'https://github.com/nickknissen/rabbits-on-the-loose',site:'https://nickknissen.github.io/rabbits-on-the-loose/'},
   // joinParty(onArrive, onPresence) lets players meet. It returns {share(state), others()}; index.html shows their use.
+  // `others` gives what each player shared last, with an `id` and a `name`. It should pass on fields it does not know,
+  // and has to pass on `car` for a rabbit that drives to be seen in its car. The game checks `car` itself.
 };

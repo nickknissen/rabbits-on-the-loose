@@ -20,7 +20,7 @@ const [
   rooms,
   {openTown,townscape},
   {fillIn},
-  {buildCar,driver},
+  {vehicleOf},
 ] = await Promise.all([
   import('./interior.js'+version),
   import('./grounds.js'+version),
@@ -746,26 +746,36 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
     });
   }
   const prowlers = [];
-  // The car of a level as it is in movement.js, with its stance there, and how it looks in each style, built when it is needed.
-  let vehicle = null;
+  // The cars that have been built, by vehicle and style. Each is built when it is needed, and whoever has a car takes
+  // one that is free for every picture, so the player's and the others' are the same to draw.
   const garage = new Map();
-  function showCar(car, stance) {
-    vehicle = car;
-    if (car && style.car && !garage.has(style.id)) {
-      const built = buildCar(style.car);
-      garage.set(style.id,built);
-      actors.add(built.group);
+  function takeCar(car, stance) {
+    const vehicle = vehicleOf(car.name), looks = garage.get(vehicle) || new Map(), built = looks.get(style.id) || [];
+    garage.set(vehicle,looks.set(style.id,built));
+    let free = built.find(({group}) => !group.visible);
+    if (!free) {
+      free = {...vehicle.build(style),driver:vehicle.driver};
+      built.push(free);
+      actors.add(free.group);
     }
-    for (const [id,{group}] of garage) group.visible = !!car && id === style.id;
-    if (car) garage.get(style.id)?.pose(car,stance);
+    free.group.visible = true;
+    free.pose(car,stance);
+    return free;
   }
-  // Puts a rabbit in the driver's seat with its paws on the wheel.
-  function seat(bunny) {
-    const {group} = garage.get(style.id) || {};
-    if (!group) return;
-    bunny.position.set(...driver).applyEuler(group.rotation).add(group.position);
+  const leaveCar = taken => { if (taken) taken.group.visible = false; };
+  // The car of a level as it is in movement.js, which also says how a car stands on the ground, and the one drawn for it.
+  let vehicle = null, drawn = null, stanceOf;
+  function showCar(car, stance) {
+    leaveCar(drawn);
+    vehicle = car;
+    stanceOf = stance;
+    drawn = car && takeCar(car,stanceOf(car));
+  }
+  // Puts a rabbit in the driver's seat with its paws on the wheel. `holder` is what moves it about, if not itself.
+  function seat(bunny, {group,driver}, steer, holder = bunny) {
+    holder.position.set(...driver).applyEuler(group.rotation).add(group.position);
     bunny.rotation.set(group.rotation.x-.42,group.rotation.y,group.rotation.z,'YXZ');
-    for (const {paws} of bunny.userData.joints) paws.forEach((paw,i) => bend(paw,-.5,0,0,.55,.35+.12*(i ? 1 : -1)*vehicle.steer));
+    for (const {paws} of bunny.userData.joints) paws.forEach((paw,i) => bend(paw,-.5,0,0,.55,.35+.12*(i ? 1 : -1)*steer));
   }
   function setStyle(next) {
     if (style === next) return;
@@ -874,28 +884,78 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
     tag.position.y = .34;
     return tag;
   }
-  // The other players' rabbits, eased towards where each was last heard from.
+  // Another player's car on its way to where it was last heard of. That comes some fifteen times a second and never quite
+  // evenly, so it aims to be there a little after the next word is due, and keeps an even speed.
+  function followCar(ride, heard, dt) {
+    const fresh = !ride || ride.name !== heard.name || Math.hypot(heard.at[0]-ride.at[0],heard.at[1]-ride.at[1])>4;
+    if (fresh) return {...heard,rolled:0,goal:heard,left:0,waited:0};
+    ride.waited += dt;
+    const {goal} = ride;
+    if (heard.at[0] !== goal.at[0] || heard.at[1] !== goal.at[1] || heard.facing !== goal.facing || heard.steer !== goal.steer) {
+      ride.left = Math.max(.05,Math.min(.25,1.3*ride.waited));
+      ride.goal = heard;
+      ride.waited = 0;
+    }
+    const part = ride.left>dt ? dt/ride.left : 1, turn = heard.facing-ride.facing;
+    const [du,dv] = heard.at.map((value,i) => part*(value-ride.at[i]));
+    ride.left = Math.max(0,ride.left-dt);
+    ride.at = [ride.at[0]+du,ride.at[1]+dv];
+    ride.facing += part*Math.atan2(Math.sin(turn),Math.cos(turn));
+    ride.steer += part*(heard.steer-ride.steer);
+    ride.rolled += du*Math.sin(ride.facing)+dv*Math.cos(ride.facing);
+    ride.riding = heard.riding;
+    return ride;
+  }
+  // The other players' rabbits, eased towards where each was last heard from, and the cars they drive or have left.
   function showGuests(others, dt) {
+    for (const guest of guests.values()) {
+      leaveCar(guest.car);
+      guest.car = null;
+      guest.parked.visible = false;
+    }
     for (const [id,guest] of guests) {
       if (others.some(other => other.id === id && other.dark === guest.dark)) continue;
       guest.tag.material.map.dispose();
-      actors.remove(guest.group);
+      actors.remove(guest.group,guest.parked);
       guests.delete(id);
     }
-    for (const {id,name,point:[u,v],elevation,dark} of others) {
+    for (const {id,name,point:[u,v],elevation,dark,car} of others) {
       let guest = guests.get(id);
       if (!guest) {
         const group = new T.Group(), tag = nameTag(name);
         group.name = 'guest';
         actors.add(group);
         group.add(tag);
-        guest = {group,tag,body:lop(group,dark),dark,u,v,y:elevation,facing:0,stride:0};
+        // A car that is left somewhere has its owner's name over it, as it looks like the player's own.
+        const parked = new T.Mesh(box,tag.material);
+        parked.scale.copy(tag.scale);
+        parked.visible = false;
+        actors.add(parked);
+        guest = {group,tag,parked,body:lop(group,dark),dark,u,v,y:elevation,facing:0,stride:0};
         // The one that hides is the player's other rabbit. Real guests' clothes are not known here.
         if (id === 'hider') guest.body.userData.wear = bunnies[Number(dark)].userData.wear;
         dressRabbit(guest.body,style);
         // The player's own best run is seen through.
         if (id === 'ghost') guest.body.traverse(part => part.material && Object.assign(part.material,{transparent:true,opacity:.45}));
         guests.set(id,guest);
+      }
+      guest.ride = car && stanceOf ? followCar(guest.ride,car,dt) : null;
+      if (guest.ride) {
+        guest.car = takeCar(guest.ride,stanceOf(guest.ride));
+        guest.parked.visible = !guest.ride.riding;
+        guest.parked.position.copy(guest.car.group.position);
+        guest.parked.position.y += .62;
+        guest.parked.quaternion.copy(camera.quaternion);
+      }
+      if (guest.ride?.riding) {
+        // Where it gets out from, and which way it then looks.
+        [guest.u,guest.v] = guest.ride.at;
+        guest.y = elevation;
+        guest.facing = guest.ride.facing;
+        enliven(guest.body,dt,true);
+        seat(guest.body,guest.car,guest.ride.steer,guest.group);
+        guest.tag.quaternion.copy(camera.quaternion);
+        continue;
       }
       const du = u-guest.u, dv = v-guest.v, far = Math.hypot(du,dv), ease = far>4 ? 1 : .25;
       guest.u += du*ease;
@@ -908,7 +968,7 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
       const hop = far>.01 ? Math.abs(Math.sin(guest.stride))*(style.gait?.lift || .12) : 0;
       guest.group.position.set(guest.u,groundAt(guest.u,guest.v)+.043+guest.y+hop,guest.v);
       guest.tag.quaternion.copy(camera.quaternion);
-      guest.body.rotation.set(0,guest.facing,0);
+      guest.body.rotation.set(0,guest.facing,0,'XYZ');
       if (id !== 'ghost') enliven(guest.body,dt,calm.matches || far>.01 || Math.abs(elevation-guest.y)>.01);
     }
   }
@@ -1059,7 +1119,7 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
     bunny.rotation.x = flying ? (distance ? .16 : 0) : digging>=0 ? .3+.12*Math.sin(now*.04) : distance ? -.14*Math.sin(stride*2) : 0;
     bunny.scale.y = bunny.scale.x*(1+.018*Math.sin(now*.004));
     enliven(bunny,dt,calm.matches || steered || riding || !!distance || flying || elevation!==floor || digging>=0);
-    if (riding) seat(bunny);
+    if (riding) seat(bunny,drawn,vehicle.steer);
     steered = false;
     clods.forEach((clod,i) => {
       clod.visible = digging>=0;
@@ -1108,7 +1168,10 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
       // Follow deliberate jumps without bouncing the view on every stride.
       camera.position.set(u,terrain+.19+elevation,v);
       // From the driver's seat, over the steering wheel.
-      if (riding) camera.position.set(driver[0],driver[1]+.23,driver[2]-.06).applyEuler(garage.get(style.id).group.rotation).add(garage.get(style.id).group.position);
+      if (riding) {
+        const {group,driver:[right,up,ahead]} = drawn;
+        camera.position.set(right,up+.23,ahead-.06).applyEuler(group.rotation).add(group.position);
+      }
       camera.rotation.set(eyePitch,yaw,0,'YXZ');
     } else {
       followRabbit(u,v,indoors,elevation,aloft,terrain,flying);

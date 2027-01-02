@@ -242,3 +242,8 @@ export function buildCar(look) {
 }
 // The driver's seat from the outside of the car: to the left, up and ahead, in the game's units.
 export const driver = [.142*size,.425*size,.085*size];
+
+// Every vehicle by its `name` in movement.js. One that only a newer version of the game knows, driven by another player,
+// is drawn as the first.
+const vehicles = {truck:{build:style => buildCar(style.car),driver}};
+export const vehicleOf = name => Object.hasOwn(vehicles,name) ? vehicles[name] : vehicles.truck;

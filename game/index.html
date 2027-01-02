@@ -533,7 +533,7 @@
   #dig { background: #e9c98f; }
   #ride { background: #a8e6a1; }
   /* The car on the map, under the rabbit that drives it. */
-  #car { position: absolute; transform: translate(-50%, -50%); font-size: 22px; line-height: 1; pointer-events: none; }
+  #car, .peer-car { position: absolute; transform: translate(-50%, -50%); font-size: 22px; line-height: 1; pointer-events: none; }
   #game.exploring #tally { visibility: hidden; }
   .mound {
     position: absolute;
@@ -1171,10 +1171,11 @@
   function showPeers(others) {
     for (const [id,marker] of peerMarkers) {
       if (others.some(other => other.id === id)) continue;
+      marker.carMarker.remove();
       marker.remove();
       peerMarkers.delete(id);
     }
-    for (const {id,name,point,dark} of others) {
+    for (const {id,name,point,dark,car:theirs} of others) {
       let marker = peerMarkers.get(id);
       if (!marker) {
         marker = document.createElement('div');
@@ -1182,9 +1183,14 @@
         marker.append(document.createElement('span'),document.createElement('small'));
         marker.firstElementChild.className = 'bunny';
         marker.lastElementChild.textContent = name;
-        board.append(marker);
+        marker.carMarker = document.createElement('div');
+        marker.carMarker.className = 'peer-car';
+        marker.carMarker.textContent = carMarker.textContent;
+        board.append(marker.carMarker,marker);
         peerMarkers.set(id,marker);
       }
+      marker.carMarker.hidden = !theirs;
+      if (theirs) place(marker.carMarker,theirs.at);
       marker.firstElementChild.classList.toggle('stormy',dark);
       place(marker,point);
     }
@@ -1922,9 +1928,9 @@
     showRide();
     hintAlight();
     updateWayfinder();
-    const others = party?.others() || [];
+    const others = (party?.others() || []).map(other => ({...other,car:carHeard(other.car)}));
     shareProgress(others);
-    party?.share({point:position, elevation, dark:rabbit === 'Stormy', style:styleId, level, found:[...found],
+    party?.share({point:position, elevation, dark:rabbit === 'Stormy', style:styleId, level, car:carToShare(mission), found:[...found],
       taken:mission.points.flatMap((point,i) => remainingPoints.includes(point) ? [] : [i])});
     const best = [...ghostNow(),...rivalNow()];
     showPeers([...others,...best]);
@@ -1938,7 +1944,7 @@
       // Carrots under the ground and the hiding place are not drawn as carrots. The one that hides is a rabbit there.
       const seen = mission.buried || mission.hides ? targets.filter(item => item.returning) : targets;
       const hider = mission.hides ? [{id:'hider', name:otherRabbit(), point:hide, elevation:0, dark:rabbit !== 'Stormy'}] : [];
-      world.showCar(car,car && carStance());
+      world.showCar(car,carStance);
       world.draw(now, position, rabbit === 'Stormy', seen, powerLeft>0, elevation, flying ? 0 : floorAt(position),
         [...others,...best,...hider], flying);
     }

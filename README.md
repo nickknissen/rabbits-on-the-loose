@@ -40,6 +40,10 @@ Then open http://localhost:8000.
   and ghosts stay fair, and it is faster on "opdagelse". It picks up carrots on its way, but those high up and the way into
   the cage are for a rabbit on foot. `car.js` builds it, from the colors and the few parts that `car` in `styles.js`
   gives each style.
+- Players who meet see each other's cars, in the style they play in themselves. `share` in `index.html` tells them of it
+  as `car:{name, at, facing, steer, riding}`, or null for a car that has not left its place yet. `name` is that of the
+  vehicle: one that is not in `vehicles` in `car.js`, from a newer version of the game, is drawn as the first. A car that is
+  left somewhere has its owner's name over it. Nobody else can get into it, and nothing stops on it.
 - A finished level pays its carrots into a purse, and `wardrobe.js` has the hats and scarves they buy, with their
   prices and rules. The shapes are in `styles.js`, and each rabbit wears its own.
 - The way out of a level is through the pause menu. The level that is on is saved every second, and "Fortsæt" goes on
@@ -134,6 +138,10 @@ in play. `game/town/relief.json` has the heights for `relief.js`: run `node scri
 `game/` can be served from any folder. A site with the game inside it can serve its own `host.js`, which names the
 player's account, adds a link out of the game and lets players meet, and its own `home/`. Without a `car` in its `home.js`
 there is no car.
+
+`host.js` in `game/` describes what it can offer. What `others()` gives has to have the `car` that each player shared, or a
+rabbit that drives is seen without it. To try what players see of each other, run `python3 scripts/play_together.py`
+and open the two addresses it prints in windows side by side.
 
 ## Tests
 
