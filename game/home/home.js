@@ -50,8 +50,8 @@
     // The measured deck of the play tower. Its slide stays in place under every style's roof.
     towers:[{at:[42.36,0,76.36],angle:0,large:false,deck:1.7,half:.72,ridge:4.1}],
 
-    // Where the car stands as a level at home begins, and which way it faces: 0 is south, and it grows towards the east.
-    car:[...by(-12.6,-2.7),-2],
+    // Where the cars stand as a level at home begins, and which way they face: 0 is south, and it grows towards the east.
+    cars:{truck:[...by(-12.6,-2.7),-2], jeep:[...by(-13.9,-1.4),-2]},
 
     sandbox:by(-19,11),
     // Where the finds of index.html that are dug up lie.

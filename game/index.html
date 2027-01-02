@@ -532,8 +532,8 @@
   }
   #dig { background: #e9c98f; }
   #ride { background: #a8e6a1; }
-  /* The car on the map, under the rabbit that drives it. */
-  #car { position: absolute; transform: translate(-50%, -50%); font-size: 22px; line-height: 1; pointer-events: none; }
+  /* A car on the map, under the rabbit that drives it. */
+  .car { position: absolute; transform: translate(-50%, -50%); font-size: 22px; line-height: 1; pointer-events: none; }
   #game.exploring #tally { visibility: hidden; }
   .mound {
     position: absolute;
@@ -914,7 +914,6 @@
     <path d="M24 7 37 36 24 30 11 36Z" fill="#ffcf52" stroke="#fff9e7" stroke-linejoin="round"/>
   </svg>
   <div id="board">
-    <div id="car" aria-hidden="true" hidden>🛻</div>
     <div id="player"><span class="bunny"></span></div>
   </div>
   <div id="controls">
@@ -1171,10 +1170,10 @@
   function showPeers(others) {
     for (const [id,marker] of peerMarkers) {
       if (others.some(other => other.id === id)) continue;
-      marker.remove();
+      for (const element of [marker,...marker.cars.values()]) element.remove();
       peerMarkers.delete(id);
     }
-    for (const {id,name,point,dark} of others) {
+    for (const {id,name,point,dark,cars:theirs=[]} of others) {
       let marker = peerMarkers.get(id);
       if (!marker) {
         marker = document.createElement('div');
@@ -1182,8 +1181,20 @@
         marker.append(document.createElement('span'),document.createElement('small'));
         marker.firstElementChild.className = 'bunny';
         marker.lastElementChild.textContent = name;
+        marker.cars = new Map();
         board.append(marker);
         peerMarkers.set(id,marker);
+      }
+      for (const {key,name:kind} of theirs) if (!marker.cars.has(key)) {
+        const element = carMarkers.get(kind).cloneNode(true);
+        element.classList.add('peer-car');
+        board.insertBefore(element,marker);
+        marker.cars.set(key,element);
+      }
+      for (const [key,element] of marker.cars) {
+        const it = theirs.find(it => it.key === key);
+        element.hidden = !it;
+        if (it) place(element,it.at);
       }
       marker.firstElementChild.classList.toggle('stormy',dark);
       place(marker,point);
@@ -1291,9 +1302,19 @@
   }
   dig.onclick = scoop;
 
-  // Getting into the car and out of it, by the rules in movement.js. Something to dig up comes before the car.
-  const rideButton = document.querySelector('#ride'), carMarker = document.querySelector('#car');
-  const canRide = () => !flying && !arriving && (!!car?.riding || canBoard() && !digSite());
+  // Getting into the car and out of it, by the rules in movement.js. Something to dig up comes before a car.
+  const rideButton = document.querySelector('#ride'), carMarkers = new Map();
+  for (const [name,icon] of [['truck','🛻'],['jeep','🚙']]) {
+    const marker = document.createElement('div');
+    marker.className = 'car';
+    marker.dataset.name = name;
+    marker.textContent = icon;
+    marker.hidden = true;
+    marker.setAttribute('aria-hidden','true');
+    board.insertBefore(marker,player);
+    carMarkers.set(name,marker);
+  }
+  const canRide = () => !flying && !arriving && (!!car?.riding || carInReach() && !digSite());
   let hummed = 0;
   function ride() {
     if (game.hidden || !canRide()) return false;
@@ -1314,8 +1335,11 @@
     rideButton.hidden = !canRide();
     if (rideButton.firstElementChild.textContent !== label) rideButton.firstElementChild.textContent = label;
     if (jump.textContent !== hop) jump.textContent = hop;
-    carMarker.hidden = !car;
-    if (car) place(carMarker,car.at);
+    for (const [name,marker] of carMarkers) {
+      const it = cars.find(it => it.name === name);
+      marker.hidden = !it;
+      if (it) place(marker,it.at);
+    }
   }
   // No sprint helps an electric motor, and where a clock runs the car is no faster than a rabbit.
   function driveOn(dx, dy, stick, indoors, dt) {
@@ -1922,9 +1946,9 @@
     showRide();
     hintAlight();
     updateWayfinder();
-    const others = party?.others() || [];
+    const others = (party?.others() || []).map(other => ({...other,cars:carsHeard(other.car)}));
     shareProgress(others);
-    party?.share({point:position, elevation, dark:rabbit === 'Stormy', style:styleId, level, found:[...found],
+    party?.share({point:position, elevation, dark:rabbit === 'Stormy', style:styleId, level, car:carToShare(mission), found:[...found],
       taken:mission.points.flatMap((point,i) => remainingPoints.includes(point) ? [] : [i])});
     const best = [...ghostNow(),...rivalNow()];
     showPeers([...others,...best]);
@@ -1938,7 +1962,7 @@
       // Carrots under the ground and the hiding place are not drawn as carrots. The one that hides is a rabbit there.
       const seen = mission.buried || mission.hides ? targets.filter(item => item.returning) : targets;
       const hider = mission.hides ? [{id:'hider', name:otherRabbit(), point:hide, elevation:0, dark:rabbit !== 'Stormy'}] : [];
-      world.showCar(car,car && carStance());
+      world.showCars(cars,carStance);
       world.draw(now, position, rabbit === 'Stormy', seen, powerLeft>0, elevation, flying ? 0 : floorAt(position),
         [...others,...best,...hider], flying);
     }
@@ -1972,7 +1996,7 @@
     try {
       localStorage.setItem(runKey,JSON.stringify({style:styleId, level, name:mission.name, points:mission.points.length, rabbit,
         elapsed, collected, powerLeft, recharge, joinedLate, trace, footing, refuge, scoops:[...scoops], left:indexes(remainingPoints),
-        car:car && {at:car.at,facing:car.facing,riding:car.riding},
+        cars:Object.fromEntries(cars.map(({name,at,facing,riding}) => [name,{at,facing,riding}])),
         bound:targets[0]?.picnic ? 'picnic' : targets[0]?.returning ? 'home' : '',
         hide:mission.hides?.indexOf(hide), rival:rival && {at:rival.at,taken:rival.taken,opponent}}));
       return true;
@@ -1981,6 +2005,9 @@
   function forgetRun() {
     try { localStorage.removeItem(runKey); } catch (error) { /* There was none. */ }
   }
+  // The cars of a saved run by name, where what is missing stands where the level has it. Runs from before there was
+  // a jeep have only the truck, in `car`, and older ones none.
+  const carsIn = run => run.cars || {truck:run.car};
   // The saved run, or null if there is none or its level has changed since.
   function savedRun() {
     try {
@@ -1990,8 +2017,7 @@
         && [run.elapsed,run.collected,run.powerLeft,run.recharge].every(Number.isFinite)
         && run.left.every(i => stage.points[i]) && Array.isArray(run.trace) && Array.isArray(run.scoops)
         && (run.footing === null || spotted(run.footing.position) && Number.isFinite(run.footing.elevation)) && spotted(run.refuge)
-        // One from before there was a car has none, and then it stands where the level has it.
-        && (!run.car || run.car.at?.length === 2 && [...run.car.at,run.car.facing].every(Number.isFinite))
+        && Object.values(carsIn(run)).every(it => !it || it.at?.length === 2 && [...it.at,it.facing].every(Number.isFinite))
         && (!stage.hides || stage.hides[run.hide])
         && (!stage.race || spotted(run.rival.at) && Number.isInteger(run.rival.taken) && Object.hasOwn(race.rivals,run.rival.opponent));
       return good ? {...run,stage} : null;
@@ -2022,10 +2048,14 @@
     if (run.rival) Object.assign(rival,{at:run.rival.at,taken:run.rival.taken});
     footing = resumedAt = run.footing;
     if (footing) ({position,elevation} = footing);
-    if (car && run.car) {
-      Object.assign(car,{at:run.car.at,facing:run.car.facing,riding:!!run.car.riding});
-      if (car.riding) position = car.at;
+    const kept = carsIn(run);
+    for (const it of cars) if (kept[it.name]) {
+      const {at,facing,riding} = kept[it.name];
+      Object.assign(it,{at,facing,riding:!!riding && !car.riding});
+      if (it.riding) car = it;
     }
+    for (const it of cars) if (!kept[it.name]) makeRoom(it);
+    if (car?.riding) position = car.at;
     if (mission.hides) {
       hide = mission.hides[run.hide];
       warmth = Math.hypot(hide[0]-position[0],hide[1]-position[1]);
@@ -2168,7 +2198,7 @@
     leaping = started = arriving = joinedLate = false;
     elapsed = powerLeft = recharge = collected = savedAt = 0;
     footing = resumedAt = null;
-    car = carOf(mission) && newCar(carOf(mission));
+    parkCars(mission);
     sentAfoot = false;
     showRide();
     power.classList.toggle('fast',rabbit === 'Stormy');
