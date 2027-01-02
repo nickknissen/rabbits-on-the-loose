@@ -1,28 +1,29 @@
-"""The car a rabbit gets into: with the keyboard, a finger and a gamepad, and in a level that is saved."""
+"""The cars a rabbit gets into: with the keyboard, a finger and a gamepad, and in a level that is saved."""
 
 import pytest
 from conftest import load
 from playwright.sync_api import expect
 from test_gamepad import STUB, play, plug  # noqa: F401
 
-NEAR = "position = byCar(.1,-.6); elevation = floorAt(position)"
+NEAR = "name => { position = byCar(.1,-.6,cars.find(it => it.name === name)); elevation = floorAt(position); }"
 
 
-def beside(page):
-    page.evaluate(NEAR)
+def beside(page, name="truck"):
+    page.evaluate(NEAR, name)
     expect(page.locator("#ride")).to_be_visible()
 
 
+@pytest.mark.parametrize("name", ["truck", "jeep"])
 @pytest.mark.parametrize("style", ["regular", "manga", "medieval", "moon"])
-def test_driving_with_the_keyboard(shared_game, style):
+def test_driving_with_the_keyboard(shared_game, style, name):
     page = shared_game
     page.evaluate("id => { if (id !== styleId) document.querySelector('#styles [value=' + id + ']').click(); }", style)
     play(page, "Stormy")
     expect(page.locator("#ride")).to_be_hidden()
-    # It is drawn in the look of the style, and only there.
-    drawn = "world.stage.actors.children.filter(part => part.name === 'car' && part.visible).length"
-    page.wait_for_function(f"{drawn} === 1")
-    beside(page)
+    # Both are drawn in the look of the style, and only there.
+    drawn = "world.stage.actors.children.filter(part => ['truck','jeep'].includes(part.name) && part.visible).map(part => part.name).join()"
+    page.wait_for_function(f"{drawn} === 'truck,jeep'")
+    beside(page, name)
     expect(page.locator("#ride")).to_contain_text("Kør")
     page.keyboard.press("b")
     expect(page.locator("#ride")).to_contain_text("Stå af")
@@ -31,7 +32,7 @@ def test_driving_with_the_keyboard(shared_game, style):
     expect(page.locator("#power")).to_be_disabled()
     page.keyboard.press("f")
     page.keyboard.press("Space")
-    assert page.evaluate("[car.riding,powerLeft,velocity]") == [True, 0, 0]
+    assert page.evaluate("[car.name,car.riding,powerLeft,velocity]") == [name, True, 0, 0]
 
     x, z, facing = page.evaluate("[...car.at,car.facing]")
     page.keyboard.down("w")
@@ -43,9 +44,9 @@ def test_driving_with_the_keyboard(shared_game, style):
     # The rabbit sits in the car, and the wheels have turned.
     assert page.evaluate(
         """() => {
-            const {actors} = world.stage, car = actors.children.find(part => part.name === 'car' && part.visible);
+            const {actors} = world.stage, ride = actors.children.find(part => part.name === car.name && part.visible);
             const rabbit = actors.children.find(part => part.userData.life && part.visible);
-            return rabbit.position.distanceTo(car.position);
+            return rabbit.position.distanceTo(ride.position);
         }"""
     ) < 0.4
     assert page.evaluate("car.rolled > .9 && position[0] === car.at[0] && !held.size")
@@ -66,7 +67,8 @@ def test_a_finger_and_the_map(shared_game):
     page.wait_for_function("([x,z]) => Math.hypot(car.at[0]-x,car.at[1]-z) > 1", arg=at)
     page.evaluate("releaseStick()")
     page.keyboard.press("m")
-    expect(page.locator("#car")).to_be_visible()
+    expect(page.locator(".car[data-name=truck]")).to_be_visible()
+    expect(page.locator(".car[data-name=jeep]")).to_be_visible()
     # On the map an arrow is the way to go, wherever the car points.
     west = page.evaluate("car.at[0]")
     page.keyboard.down("ArrowRight")
@@ -83,7 +85,7 @@ def test_the_button_has_room_on_a_touch_screen(browser, url, viewport):
     page.goto(url)
     load(page)
     play(page)
-    page.evaluate(NEAR)
+    page.evaluate(NEAR, "jeep")
     box = page.locator("#ride").bounding_box()
     assert box["x"] >= 0 and box["x"] + box["width"] <= viewport[0] and box["y"] >= 0
     others = [page.locator(name).bounding_box() for name in ("#jump", "#power", "#perspective", "#map-toggle", "#stick", "#pause")]
@@ -94,21 +96,23 @@ def test_the_button_has_room_on_a_touch_screen(browser, url, viewport):
         )
         assert apart, (box, other)
     page.locator("#ride").tap()
-    assert page.evaluate("car.riding")
+    assert page.evaluate("car.riding && car.name === 'jeep'")
     context.close()
 
 
 @pytest.mark.parametrize("button", [1, 5])
 def test_a_gamepad_gets_in_drives_and_gets_out(shared_game, plug, button):  # noqa: F811
+    # Each button with one of the cars.
+    name = "truck" if button == 1 else "jeep"
     page = shared_game
     play(page)
     plug()
     page.evaluate("press(16); press(6)")
-    beside(page)
+    beside(page, name)
     hint = page.locator("#controls .pad-hint")
     expect(hint).to_contain_text("Kør")
     page.evaluate("button => press(button)", button)
-    assert page.evaluate("car.riding")
+    assert page.evaluate("car.riding && car.name") == name
     expect(hint).to_contain_text("Stå af")
     expect(hint).to_contain_text("Dyt")
     at = page.evaluate("car.at")
@@ -140,7 +144,7 @@ def test_carrots_are_picked_up_from_the_car_but_home_is_on_foot(game):
     expect(page.locator("#congrats")).to_contain_text("er hjemme")
 
 
-def test_a_saved_level_knows_where_the_car_is(game):
+def test_a_saved_level_knows_where_both_cars_are(game):
     page = game
     begin(page)
     beside(page)
@@ -155,14 +159,25 @@ def test_a_saved_level_knows_where_the_car_is(game):
     assert page.evaluate("[car.riding,car.facing,car.at,position]") == [True, 1, at, at]
     expect(page.locator("#ride")).to_contain_text("Stå af")
 
-    # Parked, it stays where it was left.
+    # Parked, it stays where it was left, and the other car is the one that is driven.
     page.keyboard.press("b")
+    beside(page, "jeep")
+    page.keyboard.press("b")
+    page.evaluate("car.at = [car.at[0]-1,car.at[1]+1]; car.facing = 2")
+    there = page.evaluate("car.at")
     page.evaluate("saveRun(); showLevels()")
     page.locator("#levels .resume").click()
-    assert page.evaluate("[car.riding,car.at]") == [False, at]
+    state = "cars.map(it => [it.name,it.at,it.facing,it.riding])"
+    assert page.evaluate(state) == [["truck", at, 1, False], ["jeep", there, 2, True]]
+    assert page.evaluate("[car.name,position]") == ["jeep", there]
 
-    # A level from before there was a car goes on with the car in its place, and a broken one is left out.
-    for change, kept in (("delete run.car", True), ("run.car = {at:[1],facing:0}", False), ("run.car = {at:[1,2]}", False)):
+    # A level from before there were cars goes on with them in their places, and a broken one is left out.
+    for change, kept in (
+        ("delete run.cars", True),
+        ("run.cars.jeep = {at:[1],facing:0}", False),
+        ("run.cars.truck = {at:[1,2]}", False),
+        ("delete run.cars; run.car = {at:[1,2]}", False),
+    ):
         page.evaluate(
             """change => {
                 if (!game.hidden) showLevels();
@@ -176,13 +191,42 @@ def test_a_saved_level_knows_where_the_car_is(game):
         assert page.evaluate("!!savedRun()") == kept, change
         if kept:
             page.evaluate("continueRun()")
-            assert page.evaluate("[car.at,car.riding]") == [page.evaluate("rabbitHome.car.slice(0,2)"), False]
+            assert page.evaluate("cars.every(it => !it.riding && it.at.join() === rabbitHome.cars[it.name].slice(0,2).join())")
+
+
+@pytest.mark.parametrize("riding", [True, False])
+def test_a_level_saved_with_only_the_truck_goes_on(game, riding):
+    page = game
+    begin(page)
+    beside(page)
+    page.keyboard.press("b")
+    page.evaluate("elapsed = 12")
+    page.wait_for_function("savedAt >= 12 && footing")
+    # As it was saved before there was a jeep, with the truck where the jeep stands now.
+    page.evaluate(
+        """riding => {
+            saveRun();
+            showLevels();
+            const run = JSON.parse(localStorage.getItem(runKey)), at = rabbitHome.cars.jeep.slice(0,2);
+            delete run.cars;
+            run.car = {at,facing:.5,riding};
+            run.footing = {position:at,elevation:0};
+            localStorage.setItem(runKey,JSON.stringify(run));
+        }""",
+        riding,
+    )
+    page.locator("#levels .resume").click()
+    assert page.evaluate("[cars[0].at,cars[0].facing,cars[0].riding,car.name]") == [
+        page.evaluate("rabbitHome.cars.jeep.slice(0,2)"), 0.5, riding, "truck",
+    ]
+    assert page.evaluate("cars.length === 2 && apart(...cars) && carFits(cars[1])")
+    page.wait_for_function("riding => cars.every(it => it.riding || !inCar(position,it)) && !!car.riding === riding", arg=riding)
 
 
 def test_no_car_in_town_or_in_a_race(shared_game):
     page = shared_game
     for kind in ("race", "chasers", "hides", "start"):
         page.evaluate("kind => { rabbit = 'Snefnug'; menu.hidden = true; startMission(missions.findIndex(stage => stage[kind])); }", kind)
-        assert page.evaluate("car === null")
-        expect(page.locator("#car")).to_be_hidden()
+        assert page.evaluate("car === null && !cars.length")
+        assert page.locator(".car:visible").count() == 0
         page.evaluate("showLevels()")

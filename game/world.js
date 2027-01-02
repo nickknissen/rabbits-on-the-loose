@@ -20,7 +20,7 @@ const [
   rooms,
   {openTown,townscape},
   {fillIn},
-  {vehicleOf},
+  {buildCar},
 ] = await Promise.all([
   import('./interior.js'+version),
   import('./grounds.js'+version),
@@ -746,30 +746,33 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
     });
   }
   const prowlers = [];
-  // The cars that have been built, by vehicle and style. Each is built when it is needed, and whoever has a car takes
-  // one that is free for every picture, so the player's and the others' are the same to draw.
+  // The cars that have been built, by style and name. Each is built when it is needed, and whoever has a car takes one
+  // that is free for every picture, so the player's and the others' are the same to draw.
   const garage = new Map();
-  function takeCar(car, stance) {
-    const vehicle = vehicleOf(car.name), looks = garage.get(vehicle) || new Map(), built = looks.get(style.id) || [];
-    garage.set(vehicle,looks.set(style.id,built));
+  function takeCar(car) {
+    const key = style.id+' '+car.name, built = garage.get(key) || [];
+    garage.set(key,built);
     let free = built.find(({group}) => !group.visible);
     if (!free) {
-      free = {...vehicle.build(style),driver:vehicle.driver};
+      free = buildCar(car.name,style.cars[car.name]);
       built.push(free);
       actors.add(free.group);
     }
     free.group.visible = true;
-    free.pose(car,stance);
+    free.pose(car,stanceOf(car));
     return free;
   }
-  const leaveCar = taken => { if (taken) taken.group.visible = false; };
-  // The car of a level as it is in movement.js, which also says how a car stands on the ground, and the one drawn for it.
-  let vehicle = null, drawn = null, stanceOf;
-  function showCar(car, stance) {
-    leaveCar(drawn);
-    vehicle = car;
+  const leaveCars = taken => { for (const {group} of taken.splice(0)) group.visible = false; };
+  // The car that is driven, as it is in movement.js, and `ridden` as it is drawn. `stanceOf` is how a car stands on the
+  // ground, also from there.
+  let vehicle = null, ridden = null, stanceOf;
+  const own = [];
+  function showCars(cars, stance) {
+    leaveCars(own);
     stanceOf = stance;
-    drawn = car && takeCar(car,stanceOf(car));
+    vehicle = cars.find(({riding}) => riding) || null;
+    own.push(...cars.map(takeCar));
+    ridden = own[cars.indexOf(vehicle)];
   }
   // Puts a rabbit in the driver's seat with its paws on the wheel. `holder` is what moves it about, if not itself.
   function seat(bunny, {group,driver}, steer, holder = bunny) {
@@ -887,7 +890,7 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
   // Another player's car on its way to where it was last heard of. That comes some fifteen times a second and never quite
   // evenly, so it aims to be there a little after the next word is due, and keeps an even speed.
   function followCar(ride, heard, dt) {
-    const fresh = !ride || ride.name !== heard.name || Math.hypot(heard.at[0]-ride.at[0],heard.at[1]-ride.at[1])>4;
+    const fresh = !ride || Math.hypot(heard.at[0]-ride.at[0],heard.at[1]-ride.at[1])>4;
     if (fresh) return {...heard,rolled:0,goal:heard,left:0,waited:0};
     ride.waited += dt;
     const {goal} = ride;
@@ -909,29 +912,23 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
   // The other players' rabbits, eased towards where each was last heard from, and the cars they drive or have left.
   function showGuests(others, dt) {
     for (const guest of guests.values()) {
-      leaveCar(guest.car);
-      guest.car = null;
-      guest.parked.visible = false;
+      leaveCars(guest.cars);
+      for (const sign of guest.signs) sign.visible = false;
     }
     for (const [id,guest] of guests) {
       if (others.some(other => other.id === id && other.dark === guest.dark)) continue;
       guest.tag.material.map.dispose();
-      actors.remove(guest.group,guest.parked);
+      actors.remove(guest.group,...guest.signs);
       guests.delete(id);
     }
-    for (const {id,name,point:[u,v],elevation,dark,car} of others) {
+    for (const {id,name,point:[u,v],elevation,dark,cars=[]} of others) {
       let guest = guests.get(id);
       if (!guest) {
         const group = new T.Group(), tag = nameTag(name);
         group.name = 'guest';
         actors.add(group);
         group.add(tag);
-        // A car that is left somewhere has its owner's name over it, as it looks like the player's own.
-        const parked = new T.Mesh(box,tag.material);
-        parked.scale.copy(tag.scale);
-        parked.visible = false;
-        actors.add(parked);
-        guest = {group,tag,parked,body:lop(group,dark),dark,u,v,y:elevation,facing:0,stride:0};
+        guest = {group,tag,cars:[],signs:[],rides:new Map(),body:lop(group,dark),dark,u,v,y:elevation,facing:0,stride:0};
         // The one that hides is the player's other rabbit. Real guests' clothes are not known here.
         if (id === 'hider') guest.body.userData.wear = bunnies[Number(dark)].userData.wear;
         dressRabbit(guest.body,style);
@@ -939,21 +936,30 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
         if (id === 'ghost') guest.body.traverse(part => part.material && Object.assign(part.material,{transparent:true,opacity:.45}));
         guests.set(id,guest);
       }
-      guest.ride = car && stanceOf ? followCar(guest.ride,car,dt) : null;
-      if (guest.ride) {
-        guest.car = takeCar(guest.ride,stanceOf(guest.ride));
-        guest.parked.visible = !guest.ride.riding;
-        guest.parked.position.copy(guest.car.group.position);
-        guest.parked.position.y += .62;
-        guest.parked.quaternion.copy(camera.quaternion);
-      }
-      if (guest.ride?.riding) {
+      guest.rides = new Map(cars.map(car => [car.key,followCar(guest.rides.get(car.key),car,dt)]));
+      const rides = [...guest.rides.values()], driven = rides.findIndex(({riding}) => riding);
+      guest.cars.push(...rides.map(takeCar));
+      // A car that is left somewhere has its owner's name over it, as it looks like the player's own.
+      guest.cars.forEach(({group},i) => {
+        if (!guest.signs[i]) {
+          guest.signs[i] = new T.Mesh(box,guest.tag.material);
+          guest.signs[i].scale.copy(guest.tag.scale);
+          actors.add(guest.signs[i]);
+        }
+        const sign = guest.signs[i];
+        sign.visible = i !== driven;
+        sign.position.copy(group.position);
+        sign.position.y += .62;
+        sign.quaternion.copy(camera.quaternion);
+      });
+      if (driven>=0) {
+        const {at,facing,steer} = rides[driven];
         // Where it gets out from, and which way it then looks.
-        [guest.u,guest.v] = guest.ride.at;
+        [guest.u,guest.v] = at;
         guest.y = elevation;
-        guest.facing = guest.ride.facing;
+        guest.facing = facing;
         enliven(guest.body,dt,true);
-        seat(guest.body,guest.car,guest.ride.steer,guest.group);
+        seat(guest.body,guest.cars[driven],steer,guest.group);
         guest.tag.quaternion.copy(camera.quaternion);
         continue;
       }
@@ -1119,7 +1125,7 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
     bunny.rotation.x = flying ? (distance ? .16 : 0) : digging>=0 ? .3+.12*Math.sin(now*.04) : distance ? -.14*Math.sin(stride*2) : 0;
     bunny.scale.y = bunny.scale.x*(1+.018*Math.sin(now*.004));
     enliven(bunny,dt,calm.matches || steered || riding || !!distance || flying || elevation!==floor || digging>=0);
-    if (riding) seat(bunny,drawn,vehicle.steer);
+    if (riding) seat(bunny,ridden,vehicle.steer);
     steered = false;
     clods.forEach((clod,i) => {
       clod.visible = digging>=0;
@@ -1169,7 +1175,7 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
       camera.position.set(u,terrain+.19+elevation,v);
       // From the driver's seat, over the steering wheel.
       if (riding) {
-        const {group,driver:[right,up,ahead]} = drawn;
+        const {group,driver:[right,up,ahead]} = ridden;
         camera.position.set(right,up+.23,ahead-.06).applyEuler(group.rotation).add(group.position);
       }
       camera.rotation.set(eyePitch,yaw,0,'YXZ');
@@ -1251,7 +1257,7 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
       light();
     },
     showChasers,
-    showCar,
+    showCars,
     // Turns the camera in behind the car as it drives, unless the player is looking around with a finger or the mouse.
     follow({facing:ahead,speed}, dt) {
       steered = true;
