@@ -30,7 +30,7 @@ suite on every pull request. Say in the summary which browser tests you ran.
 | `test_controls.py` | keyboard, touch and camera, the level screen, picking up carrots, digging, flying, full screen |
 | `test_gamepad.py` | `gamepad.js`, and moving through the menus with it |
 | `test_pause.py` | the pause menu, and what is saved of a level that is on |
-| `test_car.py` | getting into the car, driving it with every input, and what is saved of it |
+| `test_car.py` | getting into the cars, driving them with every input, and what is saved of them |
 | `test_game.py` | a level in every style, each kind of level, stars, ghosts, races, chasers, sound, idle rabbits, `host.js` |
 | `test_wardrobe.py` | the purse, and buying and wearing clothes |
 | `test_world.py` | how the styles, the home, the town, `landmarks.js` and the map are drawn |

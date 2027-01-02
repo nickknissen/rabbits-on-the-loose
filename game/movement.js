@@ -239,8 +239,8 @@ function inDoorway([u,v]) {
 function canEnter(point) {
   // A jumping rabbit keeps its height in the world as the ground slopes underneath it.
   const altitude = elevation + (velocity || elevation ? terrainAt(...position)-terrainAt(...point) : 0);
-  // It hops over the car, but does not run through it.
-  if (car && !car.riding && altitude<drive.height && inCar(point) && !inCar(position)) return false;
+  // It hops over a car, but does not run through it.
+  if (cars.some(it => !it.riding && altitude<vehicles[it.name].height && inCar(point,it) && !inCar(position,it))) return false;
   // From a tall cupboard indoors the eaves are close, but the roof is in the way.
   if (roofBelow(point,altitude)) return !roofAt(position) || roofBelow(position)>0;
   if (altitude>2 && altitude>floors[cell(point)]+.04 && altitude+.25>roofAt(point)?.under) return false;
@@ -326,59 +326,95 @@ function moveRabbit(dx,dy,speed,dt,autoJump=false) {
     }
     advanceHeight(dt/steps);
   }
-  // A hop that ends on the car slides off it.
-  if (car && !car.riding && !velocity && elevation<drive.height && inCar(position)) {
-    position = besideCar();
+  // A hop that ends on a car slides off it.
+  for (const it of cars) if (!it.riding && !velocity && elevation<vehicles[it.name].height && inCar(position,it)) {
+    position = besideCar(it);
     elevation = floorAt(position);
   }
 }
 
-// The small electric car of a level, or null. Its look is in car.js. `at` is its middle, and `facing` is as a rabbit's.
-// `speed` is negative backwards, `steer` goes from -1 to the left to 1 to the right, and `rolled` is how far it has gone.
-let car = null;
+// The small electric cars there are, by name, and how much room each takes. Their shapes are in car.js.
+const vehicles = {
+  truck:{long:.9, wide:.47, height:.45},
+  jeep:{long:.76, wide:.42, height:.5},
+};
+// The cars of a level, one of each name at most, and the one the rabbit drives or drove last, which is null where there
+// are none. `at` is the middle of a car, and `facing` is as a rabbit's. `speed` is negative backwards, `steer` goes from
+// -1 to the left to 1 to the right, `rolled` is how far it has gone, and `riding` whether the rabbit is in it.
+let cars = [], car = null;
 // Lengths are in the game's units, speeds in units a second, `turn` in radians a second. `free` is how fast it goes
 // where no clock runs. In a level it goes `timed`, which is the rabbit's own run, so the stars, the best times
 // and the ghosts mean the same with and without it. `circle` is the tightest it turns, and `reach` how near one gets in.
-const drive = {long:.9, wide:.47, height:.45, free:8, timed:5.5, indoors:2.6, back:3,
-  pull:7, brake:16, roll:4, turn:2.6, circle:.9, reach:.6};
-const newCar = ([x,z,facing]) => ({at:[x,z], facing, speed:0, steer:0, rolled:0, riding:false});
-// Where the car of a level stands as it begins: at home, unless the level is in town or says otherwise in `car`,
-// which is a place as in home.js, or null for none.
-const carOf = stage => stage.car === undefined ? !stage.start && rabbitHome.car || null : stage.car;
-// A point so far ahead of the middle of the car and to the right of it, and the other way around.
+const drive = {free:8, timed:5.5, indoors:2.6, back:3, pull:7, brake:16, roll:4, turn:2.6, circle:.9, reach:.6};
+const newCar = (name, [x,z,facing]) => ({name, at:[x,z], facing, speed:0, steer:0, rolled:0, riding:false});
+// Where the cars of a level stand as it begins, by name: as at home, unless the level is in town or says otherwise in
+// `cars`, which is as in home.js, or null for none. A home from before there were more has only a `car`, the truck.
+function carsOf(stage) {
+  const {cars:own = stage.start ? null : rabbitHome.cars || rabbitHome.car && {truck:rabbitHome.car}} = stage;
+  return own || {};
+}
+function parkCars(stage) {
+  cars = Object.entries(carsOf(stage)).filter(([name]) => Object.hasOwn(vehicles,name)).map(([name,place]) => newCar(name,place));
+  car = cars[0] || null;
+}
+// A point so far ahead of the middle of a car and to the right of it, and the other way around.
 function byCar(ahead, right, {at:[x,z],facing} = car) {
   const s = Math.sin(facing), c = Math.cos(facing);
   return [x+ahead*s-right*c,z+ahead*c+right*s];
 }
-function fromCar([u,v]) {
-  const s = Math.sin(car.facing), c = Math.cos(car.facing), a = u-car.at[0], b = v-car.at[1];
+function fromCar([u,v], {at:[x,z],facing} = car) {
+  const s = Math.sin(facing), c = Math.cos(facing), a = u-x, b = v-z;
   return [a*s+b*c,b*s-a*c];
 }
 // Whether the rabbit would touch the car there. Its radius is .08, as in the grid.
-function inCar(point) {
-  const [ahead,right] = fromCar(point);
-  return Math.abs(ahead)<drive.long/2+.08 && Math.abs(right)<drive.wide/2+.08;
+function inCar(point, it = car) {
+  const [ahead,right] = fromCar(point,it), {long,wide} = vehicles[it.name];
+  return Math.abs(ahead)<long/2+.08 && Math.abs(right)<wide/2+.08;
+}
+// Whether two cars are clear of each other: then all of one is beyond a side of the other.
+function apart(one, other) {
+  return [[one,other],[other,one]].some(([a,b]) => {
+    const own = vehicles[a.name], {long,wide} = vehicles[b.name];
+    const corners = [[1,1],[1,-1],[-1,1],[-1,-1]].map(([i,j]) => fromCar(byCar(i*long/2,j*wide/2,b),a));
+    return [own.long/2,own.wide/2].some((half,k) => corners.every(corner => corner[k]>half) || corners.every(corner => corner[k]<-half));
+  });
 }
 // A car keeps to the ground the rabbit walks on, and out of the cage.
 const openTo = point => walkable[cell(point)]>0 && !cage?.at(point) && !(hillHeight(point) && hill.blocked(point));
+// `pose` is a car, or one as it would stand somewhere else.
 function carFits(pose) {
-  const a = drive.long/2-.08, b = drive.wide/2-.08;
-  return [-1,-.5,0,.5,1].every(i => [-1,0,1].every(j => openTo(byCar(i*a,j*b,pose))));
+  const {long,wide} = vehicles[pose.name], a = long/2-.08, b = wide/2-.08;
+  return [-1,-.5,0,.5,1].every(i => [-1,0,1].every(j => openTo(byCar(i*a,j*b,pose))))
+    && cars.every(other => other.name === pose.name || apart(pose,other));
+}
+// Moves a car that stands in the way of another to the nearest free place.
+function makeRoom(it) {
+  const [x,z] = it.at;
+  for (let r=0; r<6; r+=.3) for (let k=0; k<12; k++) {
+    const at = [x+r*Math.sin(k*Math.PI/6),z+r*Math.cos(k*Math.PI/6)];
+    if (carFits({...it,at})) return void (it.at = at);
+  }
 }
 // A free place to step out: on the driver's side, or else the other, behind or in front.
-function besideCar() {
-  const a = drive.long/2, b = drive.wide/2;
+function besideCar(it = car) {
+  const {long,wide} = vehicles[it.name], a = long/2, b = wide/2;
+  const free = point => openTo(point) && !cars.some(other => other !== it && inCar(point,other));
   for (const [i,j] of [[0,-1],[0,1],[-1,0],[1,0]])
-    if ([.1,.2,.3].every(out => openTo(byCar(i*(a+out),j*(b+out))))) return byCar(i*(a+.3),j*(b+.3));
-  return car.at.slice();
+    if ([.1,.2,.3].every(out => free(byCar(i*(a+out),j*(b+out),it)))) return byCar(i*(a+.3),j*(b+.3),it);
+  return it.at.slice();
 }
-function canBoard() {
-  if (!car || car.riding || velocity || elevation !== floorAt(position)) return false;
-  const [ahead,right] = fromCar(position).map(Math.abs);
-  return Math.hypot(Math.max(0,ahead-drive.long/2),Math.max(0,right-drive.wide/2))<drive.reach
-    && Math.abs(terrainAt(...position)+elevation-terrainAt(...car.at)-hillHeight(car.at))<.5 && clearSight(position,car.at);
+// The car the rabbit can get into from where it stands, the nearest if there are more, or undefined.
+function carInReach() {
+  if (car?.riding || velocity || elevation !== floorAt(position)) return;
+  const gap = it => {
+    const [ahead,right] = fromCar(position,it).map(Math.abs), {long,wide} = vehicles[it.name];
+    return Math.hypot(Math.max(0,ahead-long/2),Math.max(0,right-wide/2));
+  };
+  return cars.filter(it => gap(it)<drive.reach && clearSight(position,it.at)
+    && Math.abs(terrainAt(...position)+elevation-terrainAt(...it.at)-hillHeight(it.at))<.5).sort((a,b) => gap(a)-gap(b))[0];
 }
-function climbIn() {
+function climbIn(it = carInReach()) {
+  car = it;
   Object.assign(car,{riding:true,speed:0});
   position = car.at;
   elevation = 0;
@@ -420,7 +456,7 @@ function driveCar({pull,turn}, top, dt) {
     if (side) tries.push([0,spin],[-Math.sign(way)*dt/steps,spin]);
     const found = tries.find(([far,angle]) => {
       const facing = car.facing+angle;
-      return carFits({at:byCar(far,0,{at:car.at,facing}),facing});
+      return carFits({name:car.name,at:byCar(far,0,{at:car.at,facing}),facing});
     });
     if (!found) {
       car.speed = 0;
@@ -436,11 +472,11 @@ function driveCar({pull,turn}, top, dt) {
   elevation = floorAt(position);
   if (!car.speed && before>1.5) return 'bump';
 }
-// How the car stands on the ground under its wheels: the height of its middle over the sea, and how far it points up
+// How a car stands on the ground under its wheels: the height of its middle over the sea, and how far it points up
 // and leans to the right, in radians.
-function carStance() {
-  const a = drive.long*.38, b = drive.wide*.4;
-  const at = (i,j) => { const point = byCar(i*a,j*b); return terrainAt(...point)+hillHeight(point); };
+function carStance(it = car) {
+  const {long,wide} = vehicles[it.name], a = long*.38, b = wide*.4;
+  const at = (i,j) => { const point = byCar(i*a,j*b,it); return terrainAt(...point)+hillHeight(point); };
   const [fl,fr,bl,br] = [at(1,-1),at(1,1),at(-1,-1),at(-1,1)];
   return {height:(fl+fr+bl+br)/4, pitch:Math.atan2(fl+fr-bl-br,4*a), lean:Math.atan2(fl+bl-fr-br,4*b)};
 }
