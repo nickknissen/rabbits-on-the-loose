@@ -1,7 +1,7 @@
 """The cars a rabbit gets into: with the keyboard, a finger and a gamepad, and in a level that is saved."""
 
 import pytest
-from conftest import load
+from conftest import SKIP_DRAWING, load
 from playwright.sync_api import expect
 from test_gamepad import STUB, play, plug  # noqa: F401
 
@@ -81,11 +81,13 @@ def test_a_finger_and_the_map(shared_game):
 @pytest.mark.parametrize("viewport", [(390, 844), (740, 360), (820, 1180)])
 def test_the_button_has_room_on_a_touch_screen(browser, url, viewport):
     context = browser.new_context(has_touch=True, viewport={"width": viewport[0], "height": viewport[1]})
+    context.add_init_script(SKIP_DRAWING)
     page = context.new_page()
     page.goto(url)
     load(page)
     play(page)
-    page.evaluate(NEAR, "jeep")
+    # The game shows the button in its next frame, so it has no place on the screen before that.
+    beside(page, "jeep")
     box = page.locator("#ride").bounding_box()
     assert box["x"] >= 0 and box["x"] + box["width"] <= viewport[0] and box["y"] >= 0
     others = [page.locator(name).bounding_box() for name in ("#jump", "#power", "#perspective", "#map-toggle", "#stick", "#pause")]
