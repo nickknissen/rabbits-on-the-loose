@@ -6,7 +6,7 @@ const timber = 0x754020, oak = 0xb77336, iron = 0x31252a, brass = 0xffc762;
 const box = new T.BoxGeometry(), oval = new T.SphereGeometry(.5,12,8);
 const round = new T.CylinderGeometry(.5,.5,1,16), ear = new T.ConeGeometry(.5,1,6);
 
-function parts(group) {
+export function parts(group) {
   const batches = new Map(), pose = new T.Object3D();
   function add(shape,color,x,y,z,w,h,d,angle=0,roll=0) {
     if (!batches.has(shape)) batches.set(shape,[]);
@@ -16,9 +16,9 @@ function parts(group) {
     pose.updateMatrix();
     batches.get(shape).push([color,pose.matrix.clone()]);
   }
-  function finish() {
+  function finish(Material = T.MeshLambertMaterial) {
     for (const [shape,pieces] of batches) {
-      const mesh = new T.InstancedMesh(shape,new T.MeshLambertMaterial(),pieces.length);
+      const mesh = new T.InstancedMesh(shape,new Material(),pieces.length);
       pieces.forEach(([color,matrix],i) => {
         mesh.setMatrixAt(i,matrix);
         mesh.setColorAt(i,new T.Color(color));
@@ -30,7 +30,7 @@ function parts(group) {
   return {add,finish};
 }
 
-function wheel(add,x,z,r) {
+export function wheel(add,x,z,r) {
   const side = Math.sign(z);
   for (let i=0; i<24; i++) {
     const a = i*Math.PI/12, c = Math.cos(a), s = Math.sin(a);

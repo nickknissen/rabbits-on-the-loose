@@ -131,6 +131,19 @@ const sound = (() => {
     step() {
       tone(95*vary(),{slide:55,length:.05,level:.05});
     },
+    // The electric motor of the car: a hum for every tenth of a second, higher the faster it goes.
+    motor(speed) {
+      const pitch = 85+22*speed;
+      tone(pitch,{slide:pitch*1.03,length:.22,level:.035,wave:'triangle'});
+      tone(pitch*3.01,{length:.2,level:.008});
+    },
+    horn() {
+      for (const at of [0,.17]) for (const semitones of [-12,-8]) ring(semitones,{at,length:at ? .3 : .14,level:.13});
+    },
+    bump() {
+      tone(110,{slide:50,length:.14,level:.2});
+      hiss({from:900,to:250,length:.09,level:.1});
+    },
     // Each carrot of a level is a step higher than the one before.
     carrot(count) {
       note(count,{level:.22});

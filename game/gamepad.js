@@ -220,7 +220,8 @@ const gamepad = (() => {
       hold('KeyR',flying && state.climb>0);
       if (in3D && (state.lookX || state.lookY)) world.look(state.lookX*dt*2.8,state.lookY*dt*1.4);
       if (in3D && tapped('bottom')) jumpPress({timeStamp:performance.now()});
-      if (tapped('right') || tapped('dig')) scoop();
+      // The button that digs also gets in and out of the car.
+      if ((tapped('right') || tapped('dig')) && !ride()) scoop();
       if (tapped('left') || tapped('power')) activate();
       if (in3D && tapped('top')) perspective.click();
       if (world && tapped('select')) view3D(canvas.hidden);
@@ -237,8 +238,9 @@ const gamepad = (() => {
       const camera = stick ? item(rightStickIcon,'Kig') + (flying ? item(key('L2') + key('L1'),'Ned · Op') : '')
         : item(key('L') + key('R'),flying ? 'Ned · Op' : 'Drej');
       fill(levelHint,!playing ? ''
-        : item(cross,'Løb',true) + (in3D ? item(face('bottom'),'Hop') : '') + item(stick ? key('R1') : face('right'),'Grav')
-          + item(stick ? key('R2') : face('left'),powerName())
+        : item(cross,car?.riding ? 'Kør' : 'Løb',true) + (in3D ? item(face('bottom'),car?.riding ? 'Dyt' : 'Hop') : '')
+          + item(stick ? key('R1') : face('right'),car?.riding ? 'Stå af' : canRide() ? 'Kør' : 'Grav')
+          + (poweredDown() ? '' : item(stick ? key('R2') : face('left'),powerName()))
           + (in3D ? item(face('top'),perspective.firstElementChild.textContent,true) + camera : '')
           + (world ? item(key('SELECT'),in3D ? 'Kort' : '3D',true) : '') + item(key('START'),'Pause'));
     }

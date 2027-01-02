@@ -531,6 +531,9 @@
     #game:not(.playing) header { margin-bottom: 21px; }
   }
   #dig { background: #e9c98f; }
+  #ride { background: #a8e6a1; }
+  /* The car on the map, under the rabbit that drives it. */
+  #car { position: absolute; transform: translate(-50%, -50%); font-size: 22px; line-height: 1; pointer-events: none; }
   #game.exploring #tally { visibility: hidden; }
   .mound {
     position: absolute;
@@ -670,10 +673,10 @@
     #power { grid-area: power; }
     #game.playing #jump { display: block; }
     #jump, #power { justify-self: end; width: clamp(94px,29vw,128px); }
-    #game #power, #game #jump, #game #dig { min-height: 50px; padding: 6px; }
+    #game #power, #game #jump, #game #dig, #game #ride { min-height: 50px; padding: 6px; }
     #game:not(.playing) #controls { position: relative; }
-    #game #dig { position: absolute; right: 0; bottom: calc(100% + 10px); width: clamp(94px,29vw,128px); }
-    #dig kbd { display: none; }
+    #game #dig, #game #ride { position: absolute; right: 0; bottom: calc(100% + 10px); width: clamp(94px,29vw,128px); }
+    #dig kbd, #ride kbd { display: none; }
     #stick {
       grid-area: stick;
       justify-self: start;
@@ -755,7 +758,7 @@
   @media (any-pointer: coarse) and (orientation: landscape) and (max-height: 540px),
          (max-width: 600px) and (orientation: landscape) {
     #game #stick { width: clamp(90px,29dvh,118px); }
-    #game #jump, #game #power, #game #dig { width: 108px; min-height: 44px; }
+    #game #jump, #game #power, #game #dig, #game #ride { width: 108px; min-height: 44px; }
     #game.playing #controls { grid-template-columns: 1fr auto auto 1fr; grid-template-areas: "stick . . jump" "stick perspective map power"; }
     #game:not(.playing) { gap: 6px; justify-content: flex-start; }
     #game:not(.playing) header { margin: 0; }
@@ -776,8 +779,8 @@
     #fullscreen svg, #mute svg { width: 26px; height: 26px; }
     #game #controls { gap: 14px 10px; }
     #game #stick { width: 172px; }
-    #game #jump, #game #power, #game #dig { width: 172px; min-height: 62px; }
-    #game #dig { bottom: calc(100% + 14px); }
+    #game #jump, #game #power, #game #dig, #game #ride { width: 172px; min-height: 62px; }
+    #game #dig, #game #ride { bottom: calc(100% + 14px); }
     #game:not(.playing) #board { width: min(98vw, (100dvh - 300px)*1.36364); }
     #game:not(.playing) #map-toggle { width: auto; }
     .peer small { font-size: 13px; }
@@ -911,6 +914,7 @@
     <path d="M24 7 37 36 24 30 11 36Z" fill="#ffcf52" stroke="#fff9e7" stroke-linejoin="round"/>
   </svg>
   <div id="board">
+    <div id="car" aria-hidden="true" hidden>🛻</div>
     <div id="player"><span class="bunny"></span></div>
   </div>
   <div id="controls">
@@ -922,6 +926,7 @@
     </div>
     <button id="jump" class="pill">Hop ↑</button>
     <button id="dig" class="pill" aria-keyshortcuts="G" hidden>Grav <kbd>(G)</kbd></button>
+    <button id="ride" class="pill" aria-keyshortcuts="B" hidden><span>Kør</span> <kbd>(B)</kbd></button>
     <button id="map-toggle" class="pill" hidden>Kort</button>
     <button id="perspective" class="pill" aria-keyshortcuts="V" hidden><span>1. person</span> <kbd>(V)</kbd></button>
     <button id="power" class="pill" aria-keyshortcuts="F"></button>
@@ -1213,6 +1218,7 @@
         position = (refuge || mission.start || home).slice(0,2);
         elevation = velocity = 0;
         leaping = false;
+        if (car) car.riding = false;
         elevation = floorAt(position);
       }
       chaser.marker.classList.toggle('awake',chaser.mood === 'chase');
@@ -1221,6 +1227,7 @@
     if (!canvas.hidden) world.showChasers(chasers,performance.now());
   }
 
+  const jump = document.querySelector('#jump');
   const dig = document.querySelector('#dig');
   const scoops = new Map();
   let digReady = 0;
@@ -1243,7 +1250,7 @@
   }
   // Where the rabbit stands on something to dig in: the sandbox, or a mound nobody has opened.
   function digSite() {
-    if (flying || velocity || elevation!==floorAt(position)) return null;
+    if (flying || car?.riding || velocity || elevation!==floorAt(position)) return null;
     const near = (point,reach) => Math.hypot(point[0]-position[0],point[1]-position[1])<reach;
     const hidden = find => !found.has(find.key);
     const sand = playFloors[cell(position)];
@@ -1283,6 +1290,43 @@
     markDigs();
   }
   dig.onclick = scoop;
+
+  // Getting into the car and out of it, by the rules in movement.js. Something to dig up comes before the car.
+  const rideButton = document.querySelector('#ride'), carMarker = document.querySelector('#car');
+  const canRide = () => !flying && !arriving && (!!car?.riding || canBoard() && !digSite());
+  let hummed = 0;
+  function ride() {
+    if (game.hidden || !canRide()) return false;
+    started = true;
+    if (car.riding) climbOut();
+    else {
+      climbIn();
+      resetInput();
+    }
+    sound.drop();
+    showRide();
+    if (!canvas.hidden) canvas.focus({preventScroll:true});
+    return true;
+  }
+  rideButton.onclick = ride;
+  function showRide() {
+    const riding = !!car?.riding, label = riding ? 'Stå af' : 'Kør', hop = riding ? 'Dyt!' : flying ? 'Land ×2' : 'Hop ↑';
+    rideButton.hidden = !canRide();
+    if (rideButton.firstElementChild.textContent !== label) rideButton.firstElementChild.textContent = label;
+    if (jump.textContent !== hop) jump.textContent = hop;
+    carMarker.hidden = !car;
+    if (car) place(carMarker,car.at);
+  }
+  // No sprint helps an electric motor, and where a clock runs the car is no faster than a rabbit.
+  function driveOn(dx, dy, stick, indoors, dt) {
+    const top = Math.min(mission.explore ? drive.free : drive.timed,indoors ? drive.indoors : Infinity);
+    if (driveCar(driverWants(dx,dy,{stick,map:canvas.hidden}),top,dt) === 'bump') sound.bump();
+    if (car.speed && (hummed += dt)>.1) {
+      hummed = 0;
+      sound.motor(Math.abs(car.speed));
+    }
+    if (!canvas.hidden) world.follow(car,dt);
+  }
   function checkDiscoveries() {
     // A place in town is found once, by coming near it.
     for (const find of places) {
@@ -1300,7 +1344,6 @@
     else if (playFloors[i]>.7 && Math.abs(elevation-playFloors[i])<.05)
       discover('slide',finds.find(f => f.key === 'slide').message,0xff7ecb);
   }
-  const jump = document.querySelector('#jump');
   onTakeOff = () => {
     started = true;
     if (leaping) sound.leap();
@@ -1349,6 +1392,7 @@
   }
   function jumpPress(event) {
     if (game.hidden || canvas.hidden || !world) return;
+    if (car?.riding) return sound.horn();
     const time = event.timeStamp;
     if (flightAllowed && !mission.race && time-previousJump>=0 && time-previousJump<=440) {
       sound.whoosh(!flying);
@@ -1398,9 +1442,9 @@
       jumpPress(event);
     };
     jump.onclick = event => { if (event.detail===0 && !event.pointerType) jumpPress(event); };
-  } else jump.onclick = takeOff;
+  } else jump.onclick = () => car?.riding ? sound.horn() : takeOff();
   // Browsers send click only for the primary finger, which may be steering.
-  for (const action of flightAllowed ? [power,dig] : [jump,power,dig]) {
+  for (const action of flightAllowed ? [power,dig,rideButton] : [jump,power,dig,rideButton]) {
     action.onpointerdown = event => {
       if (event.pointerType==='touch' && !event.isPrimary) {
         event.preventDefault();
@@ -1423,7 +1467,7 @@
     if (enabled) canvas.focus({preventScroll:true});
     toggle.textContent = enabled ? 'Kort' : touchLayout.matches ? '3D' : 'Tilbage til 3D';
     document.querySelector('#help').innerHTML = enabled
-      ? 'W/S frem og tilbage · A/D drej · Q/E sidelæns · Mellemrum hop' + (flightAllowed ? ' · 2× flyv' : '') + ' · G grav · M kort'
+      ? 'W/S frem og tilbage · A/D drej · Q/E sidelæns · Mellemrum hop' + (flightAllowed ? ' · 2× flyv' : '') + ' · G grav · B kør bil · M kort'
         + '<br>Træk med venstre for at kigge · Træk med højre for at dreje kaninen · Rul for at zoome'
       : 'Brug piletasterne for at hoppe.';
   }
@@ -1707,7 +1751,7 @@
     const [u,v,up=0] = item.point;
     if (Math.abs(terrainAt(...position)+elevation-terrainAt(u,v)-(flat ? 0 : up))>(flat && up ? 5 : 1.25)) return;
     if (item.returning) {
-      if (!item.picnic && (elevation>0 || Math.hypot(u-position[0],v-position[1])>.65)) return;
+      if (!item.picnic && (car?.riding || elevation>0 || Math.hypot(u-position[0],v-position[1])>.65)) return;
       clearTargets();
       if (item.picnic || remainingPoints.length) sound.drop();
       if (item.picnic) goHome();
@@ -1776,12 +1820,14 @@
     }
   }
 
+  // Stormy's sprint is for running.
+  const poweredDown = () => rabbit === 'Stormy' && !!car?.riding;
   function refreshHud() {
     const active = powerLeft>0;
     const label = powerName() + (active ? ' · ' + Math.ceil(powerLeft) + ' s'
       : recharge>0 ? ' om ' + Math.ceil(recharge) + ' s' : touchLayout.matches ? '' : ' (F)');
     if (power.textContent !== label) power.textContent = label;
-    power.disabled = recharge>0;
+    power.disabled = recharge>0 || poweredDown();
     power.classList.toggle('active',active);
     board.classList.toggle('powered',active);
     game.classList.toggle('powered',active);
@@ -1790,7 +1836,7 @@
   }
 
   function activate() {
-    if (recharge>0 || game.hidden) return;
+    if (recharge>0 || game.hidden || poweredDown()) return;
     powerLeft = duration();
     recharge = 10;
     started = true;
@@ -1799,6 +1845,15 @@
     if (!canvas.hidden) canvas.focus({preventScroll:true});
   }
   power.onclick = activate;
+
+  // The way home ends in the cage, where only a rabbit fits. Said once in a level.
+  let sentAfoot = false;
+  function hintAlight() {
+    const item = targets[0];
+    if (sentAfoot || !car?.riding || !item?.returning || item.picnic || Math.hypot(item.point[0]-position[0],item.point[1]-position[1])>4) return;
+    sentAfoot = true;
+    announce('Stå af bilen, og hop det sidste stykke!');
+  }
 
   let stride = 0;
   function tick(now) {
@@ -1836,15 +1891,16 @@
     const throttle = steering ? Math.hypot(stickX,stickY) : !canvas.hidden && manual && dy>0 ? .6 : 1;
     const speed = dt * throttle * paceOf(rabbit,{indoors, spurt:rabbit === 'Stormy' && powerLeft>0});
     lastTime = now;
-    if (canvas.hidden) dx += turn;
+    if (canvas.hidden || car?.riding) dx += turn;
     else [dx,dy] = world.direction(dx,dy,turn,dt,manual);
     const falling = velocity;
     if (flying) fly(dx,dy,dt);
+    else if (car?.riding) { if (!waiting) driveOn(dx,dy,steering,indoors,dt); }
     else if (!waiting) moveRabbit(dx,dy,speed,dt,canvas.hidden);
     // The longest fall, from the trampoline's leap, lands at about 16 units a second.
     if (!flying && falling<0 && !velocity) sound.land(Math.min(1,-falling/16));
     // A footfall for every stride on the ground.
-    if (flying || velocity || falling) stride = 0;
+    if (flying || velocity || falling || car?.riding) stride = 0;
     else if ((stride += Math.hypot(position[0]-before[0],position[1]-before[1])) > 1.6) {
       stride = 0;
       sound.step();
@@ -1853,7 +1909,7 @@
       discover('boules','Pletskud! Du vandt pétanquepokalen! 🏆',0xffc239);
     const movedX = position[0]-before[0];
     if (movedX) player.firstElementChild.style.scale = (movedX > 0) === (rabbit === 'Snefnug') ? '1' : '-1 1';
-    player.classList.toggle('moving', !!movedX || position[1]!==before[1]);
+    player.classList.toggle('moving', !car?.riding && (!!movedX || position[1]!==before[1]));
     followMap();
     place(player, position);
     if (!flying) {
@@ -1863,6 +1919,8 @@
     moveRival(started && !waiting ? dt : 0);
     if (game.hidden) return;
     dig.hidden = !digSite();
+    showRide();
+    hintAlight();
     updateWayfinder();
     const others = party?.others() || [];
     shareProgress(others);
@@ -1880,6 +1938,7 @@
       // Carrots under the ground and the hiding place are not drawn as carrots. The one that hides is a rabbit there.
       const seen = mission.buried || mission.hides ? targets.filter(item => item.returning) : targets;
       const hider = mission.hides ? [{id:'hider', name:otherRabbit(), point:hide, elevation:0, dark:rabbit !== 'Stormy'}] : [];
+      world.showCar(car,car && carStance());
       world.draw(now, position, rabbit === 'Stormy', seen, powerLeft>0, elevation, flying ? 0 : floorAt(position),
         [...others,...best,...hider], flying);
     }
@@ -1913,6 +1972,7 @@
     try {
       localStorage.setItem(runKey,JSON.stringify({style:styleId, level, name:mission.name, points:mission.points.length, rabbit,
         elapsed, collected, powerLeft, recharge, joinedLate, trace, footing, refuge, scoops:[...scoops], left:indexes(remainingPoints),
+        car:car && {at:car.at,facing:car.facing,riding:car.riding},
         bound:targets[0]?.picnic ? 'picnic' : targets[0]?.returning ? 'home' : '',
         hide:mission.hides?.indexOf(hide), rival:rival && {at:rival.at,taken:rival.taken,opponent}}));
       return true;
@@ -1930,6 +1990,8 @@
         && [run.elapsed,run.collected,run.powerLeft,run.recharge].every(Number.isFinite)
         && run.left.every(i => stage.points[i]) && Array.isArray(run.trace) && Array.isArray(run.scoops)
         && (run.footing === null || spotted(run.footing.position) && Number.isFinite(run.footing.elevation)) && spotted(run.refuge)
+        // One from before there was a car has none, and then it stands where the level has it.
+        && (!run.car || run.car.at?.length === 2 && [...run.car.at,run.car.facing].every(Number.isFinite))
         && (!stage.hides || stage.hides[run.hide])
         && (!stage.race || spotted(run.rival.at) && Number.isInteger(run.rival.taken) && Object.hasOwn(race.rivals,run.rival.opponent));
       return good ? {...run,stage} : null;
@@ -1960,6 +2022,10 @@
     if (run.rival) Object.assign(rival,{at:run.rival.at,taken:run.rival.taken});
     footing = resumedAt = run.footing;
     if (footing) ({position,elevation} = footing);
+    if (car && run.car) {
+      Object.assign(car,{at:run.car.at,facing:run.car.facing,riding:!!run.car.riding});
+      if (car.riding) position = car.at;
+    }
     if (mission.hides) {
       hide = mission.hides[run.hide];
       warmth = Math.hypot(hide[0]-position[0],hide[1]-position[1]);
@@ -2102,6 +2168,9 @@
     leaping = started = arriving = joinedLate = false;
     elapsed = powerLeft = recharge = collected = savedAt = 0;
     footing = resumedAt = null;
+    car = carOf(mission) && newCar(carOf(mission));
+    sentAfoot = false;
+    showRide();
     power.classList.toggle('fast',rabbit === 'Stormy');
     player.firstElementChild.classList.toggle('stormy', rabbit === 'Stormy');
     player.firstElementChild.style.scale = '1';
@@ -2296,6 +2365,7 @@
     }
     if (event.code === 'KeyF' && !event.repeat) activate();
     if (event.code === 'KeyG' && !event.repeat) scoop();
+    if (event.code === 'KeyB' && !event.repeat) ride();
     if (movementKeys.has(event.code)) {
       event.preventDefault();
       if (event.repeat) return;

@@ -20,6 +20,7 @@ const [
   rooms,
   {openTown,townscape},
   {fillIn},
+  {buildCar,driver},
 ] = await Promise.all([
   import('./interior.js'+version),
   import('./grounds.js'+version),
@@ -38,6 +39,7 @@ const [
   import('./rooms.js'+version),
   import('./town.js'+version),
   import('./surroundings.js'+version),
+  import('./car.js'+version),
 ]);
 
 export {styles};
@@ -744,6 +746,27 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
     });
   }
   const prowlers = [];
+  // The car of a level as it is in movement.js, with its stance there, and how it looks in each style, built when it is needed.
+  let vehicle = null;
+  const garage = new Map();
+  function showCar(car, stance) {
+    vehicle = car;
+    if (car && style.car && !garage.has(style.id)) {
+      const built = buildCar(style.car);
+      garage.set(style.id,built);
+      actors.add(built.group);
+    }
+    for (const [id,{group}] of garage) group.visible = !!car && id === style.id;
+    if (car) garage.get(style.id)?.pose(car,stance);
+  }
+  // Puts a rabbit in the driver's seat with its paws on the wheel.
+  function seat(bunny) {
+    const {group} = garage.get(style.id) || {};
+    if (!group) return;
+    bunny.position.set(...driver).applyEuler(group.rotation).add(group.position);
+    bunny.rotation.set(group.rotation.x-.42,group.rotation.y,group.rotation.z,'YXZ');
+    for (const {paws} of bunny.userData.joints) paws.forEach((paw,i) => bend(paw,-.5,0,0,.55,.35+.12*(i ? 1 : -1)*vehicle.steer));
+  }
   function setStyle(next) {
     if (style === next) return;
     style = next;
@@ -1014,8 +1037,10 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
     const aloft = flying || (roof ? elevation>=roof.top-.2 : elevation>3.2);
     const indoors = !aloft && interior.inside(position);
     const distance = last ? Math.hypot(u-last[0],v-last[1]) : 0;
-    if (driving) facing = heading + Math.PI;
-    if (distance > .001) {
+    const riding = !!vehicle?.riding;
+    if (riding) facing = vehicle.facing;
+    else if (driving) facing = heading + Math.PI;
+    if (distance > .001 && !riding) {
       if (!driving) facing = Math.atan2(u-last[0],v-last[1]);
       stride += distance*3.1*(style.gait?.pace || 1);
     }
@@ -1023,16 +1048,18 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
     const bunny = bunnies[Number(dark)];
     bunnies[0].visible = !firstPerson && !dark;
     bunnies[1].visible = !firstPerson && dark;
-    shadow.visible = !firstPerson && !flying;
+    shadow.visible = !firstPerson && !flying && !riding;
     shadow.scale.setScalar(.08);
     shadow.position.set(u,terrain+floor+.076,v);
-    const hop = !flying && distance && elevation===floor ? Math.abs(Math.sin(stride))*(style.gait?.lift || .12) : 0;
+    const hop = !flying && !riding && distance && elevation===floor ? Math.abs(Math.sin(stride))*(style.gait?.lift || .12) : 0;
     bunny.position.set(u,terrain+.043+elevation+hop,v);
+    bunny.rotation.order = 'XYZ';
     bunny.rotation.y = facing;
     const digging = burst && now-burst.start<500 ? (now-burst.start)/500 : -1;
     bunny.rotation.x = flying ? (distance ? .16 : 0) : digging>=0 ? .3+.12*Math.sin(now*.04) : distance ? -.14*Math.sin(stride*2) : 0;
     bunny.scale.y = bunny.scale.x*(1+.018*Math.sin(now*.004));
-    enliven(bunny,dt,calm.matches || steered || !!distance || flying || elevation!==floor || digging>=0);
+    enliven(bunny,dt,calm.matches || steered || riding || !!distance || flying || elevation!==floor || digging>=0);
+    if (riding) seat(bunny);
     steered = false;
     clods.forEach((clod,i) => {
       clod.visible = digging>=0;
@@ -1080,6 +1107,8 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
     if (firstPerson) {
       // Follow deliberate jumps without bouncing the view on every stride.
       camera.position.set(u,terrain+.19+elevation,v);
+      // From the driver's seat, over the steering wheel.
+      if (riding) camera.position.set(driver[0],driver[1]+.23,driver[2]-.06).applyEuler(garage.get(style.id).group.rotation).add(garage.get(style.id).group.position);
       camera.rotation.set(eyePitch,yaw,0,'YXZ');
     } else {
       followRabbit(u,v,indoors,elevation,aloft,terrain,flying);
@@ -1159,6 +1188,15 @@ export async function createWorld(canvas, {town,sites,data,layout,model,neighbor
       light();
     },
     showChasers,
+    showCar,
+    // Turns the camera in behind the car as it drives, unless the player is looking around with a finger or the mouse.
+    follow({facing:ahead,speed}, dt) {
+      steered = true;
+      driving = false;
+      const off = Math.atan2(Math.sin(ahead-Math.PI-yaw),Math.cos(ahead-Math.PI-yaw));
+      if (!drag) yaw += off*(1-Math.exp(-(firstPerson ? 12 : Math.min(3.5,Math.abs(speed)))*dt));
+      heading = yaw;
+    },
     playBoules,
     resetTouches,
     stage,
